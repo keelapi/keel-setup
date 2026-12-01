@@ -544,7 +544,11 @@ Keel used your first policy for this test.
 
 Ask questions, share feedback, and hear what we're building next.
 
-**[Join the Keel Slack · Talk directly with the Keel team](https://join.slack.com/t/keel-rsh2729/shared_invite/zt-4b8kk23mc-aivLoo7uiFYPQwP6AkQmfQ)**
+**[Request a Slack invite · Talk directly with the Keel team](mailto:hello@keelapi.com?subject=Keel%20Slack%20invite%20request&body=Name%3A%20%0AEmail%20to%20invite%3A%20%0AWhy%20you%27d%20like%20to%20join%20%28optional%29%3A%20)**
+
+We review each request and email you an individual invitation if approved. If the link doesn't open
+your email, write to hello@keelapi.com with the subject "Keel Slack invite request", your name, the
+email you'd like invited, and, optionally, why you'd like to join.
 
 Follow along: [X](https://x.com/KeelAPIHQ) · [LinkedIn](https://www.linkedin.com/company/keelapi/)
 
@@ -577,7 +581,9 @@ bypasses, and never say Keel or this skill turned the policy on. Offer the three
 success response is not a policy interview.
 
 The stay-connected invitation belongs only in this successful proof block. It must not appear at a
-human gate or after a failed or ambiguous proof. Use the official Slack invite in the successful proof block.
+human gate or after a failed or ambiguous proof. Use the Slack invite request in the successful proof block,
+exactly as written. Never link a Slack join or shared-invite URL: each invitation is sent individually
+after a Keel admin reviews the request.
 
 ### `verification details` — the technical layer
 

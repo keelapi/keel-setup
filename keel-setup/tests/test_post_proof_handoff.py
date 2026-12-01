@@ -115,17 +115,26 @@ class PostProofSuccessDefaultTest(unittest.TestCase):
         self.assertLess(self.block.index("**Stay connected with Keel**"),
                         self.block.index("**Now make it yours.**"))
         self.assertIn(
-            "**[Join the Keel Slack · Talk directly with the Keel team]"
-            "(https://join.slack.com/t/keel-rsh2729/shared_invite/"
-            "zt-4b8kk23mc-aivLoo7uiFYPQwP6AkQmfQ)**",
+            "**[Request a Slack invite · Talk directly with the Keel team]"
+            "(mailto:hello@keelapi.com?subject=Keel%20Slack%20invite%20request"
+            "&body=Name%3A%20%0AEmail%20to%20invite%3A%20%0A"
+            "Why%20you%27d%20like%20to%20join%20%28optional%29%3A%20)**",
             self.block,
         )
+        self.assertIn(
+            "We review each request and email you an individual invitation if approved.",
+            self.block,
+        )
+        self.assertNotIn("slack.com", self.skill)
+        self.assertNotIn("shared_invite", self.skill)
+        self.assertNotIn("Join the Keel Slack", self.skill)
         self.assertNotIn("invite link not yet available", self.block)
         self.assertIn("[X](https://x.com/KeelAPIHQ)", self.block)
         self.assertIn("[LinkedIn](https://www.linkedin.com/company/keelapi/)", self.block)
         guidance = _slice(self.skill, "The stay-connected invitation belongs", "### `verification details`")
         self.assertIn("must not appear at a\nhuman gate or after a failed or ambiguous proof", guidance)
-        self.assertIn("Use the official Slack invite in the successful proof block", guidance)
+        self.assertIn("Use the Slack invite request in the successful proof block", guidance)
+        self.assertIn("Never link a Slack join or shared-invite URL", guidance)
 
     def test_default_response_offers_the_technical_layer_without_showing_it(self):
         self.assertIn(
