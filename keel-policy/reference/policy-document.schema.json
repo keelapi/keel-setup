@@ -263,6 +263,17 @@
           ],
           "default": null,
           "title": "User Id"
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewVerification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -302,6 +313,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -337,6 +365,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -373,6 +418,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -408,6 +470,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -444,6 +523,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -514,6 +610,23 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/ReviewVerification",
+                  "properties": {
+                    "require": {
+                      "const": [
+                        "security_key"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -549,6 +662,9 @@
             },
             "user_id": {
               "type": "null"
+            },
+            "verification": {
+              "type": "null"
             }
           },
           "required": [
@@ -569,6 +685,17 @@
           "exclusiveMinimum": 0,
           "title": "Timeout Seconds",
           "type": "integer"
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewVerification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -576,7 +703,29 @@
         "timeout_seconds"
       ],
       "title": "AttestationRequirement",
-      "type": "object"
+      "type": "object",
+      "oneOf": [
+        {
+          "properties": {
+            "verification": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "attestor": {
+              "const": "project_owner"
+            },
+            "verification": {
+              "$ref": "#/$defs/ReviewVerification"
+            }
+          },
+          "required": [
+            "verification"
+          ]
+        }
+      ]
     },
     "ConstrainMaxOutputTokensParams": {
       "additionalProperties": false,
@@ -1727,6 +1876,170 @@
         "action"
       ],
       "title": "RequireHumanReviewRule",
+      "type": "object"
+    },
+    "ReviewVerification": {
+      "additionalProperties": false,
+      "properties": {
+        "idp_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewVerificationIdpLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "require": {
+          "items": {
+            "enum": [
+              "idp_level",
+              "security_key"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Require",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "security_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewVerificationSecurityKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "require"
+      ],
+      "title": "ReviewVerification",
+      "type": "object",
+      "oneOf": [
+        {
+          "properties": {
+            "require": {
+              "const": [
+                "idp_level"
+              ]
+            },
+            "idp_level": {
+              "$ref": "#/$defs/ReviewVerificationIdpLevel"
+            },
+            "security_key": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "idp_level"
+          ]
+        },
+        {
+          "properties": {
+            "require": {
+              "const": [
+                "security_key"
+              ]
+            },
+            "idp_level": {
+              "type": "null"
+            },
+            "security_key": {
+              "$ref": "#/$defs/ReviewVerificationSecurityKey"
+            }
+          },
+          "required": [
+            "security_key"
+          ]
+        },
+        {
+          "properties": {
+            "require": {
+              "enum": [
+                [
+                  "idp_level",
+                  "security_key"
+                ],
+                [
+                  "security_key",
+                  "idp_level"
+                ]
+              ]
+            },
+            "idp_level": {
+              "$ref": "#/$defs/ReviewVerificationIdpLevel"
+            },
+            "security_key": {
+              "$ref": "#/$defs/ReviewVerificationSecurityKey"
+            }
+          },
+          "required": [
+            "idp_level",
+            "security_key"
+          ]
+        }
+      ]
+    },
+    "ReviewVerificationIdpLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_acr": {
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9:._/-]{1,128}$"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Accepted Acr",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "identity_source_id": {
+          "format": "uuid",
+          "title": "Identity Source Id",
+          "type": "string"
+        },
+        "identity_source_issuer": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Identity Source Issuer",
+          "type": "string",
+          "pattern": "^\\S([\\s\\S]*\\S)?$"
+        }
+      },
+      "required": [
+        "identity_source_id",
+        "identity_source_issuer",
+        "accepted_acr"
+      ],
+      "title": "ReviewVerificationIdpLevel",
+      "type": "object"
+    },
+    "ReviewVerificationSecurityKey": {
+      "additionalProperties": false,
+      "properties": {
+        "authenticator_class": {
+          "const": "hardware_attested",
+          "default": "hardware_attested",
+          "title": "Authenticator Class",
+          "type": "string"
+        }
+      },
+      "title": "ReviewVerificationSecurityKey",
       "type": "object"
     },
     "ThrottleIfRateExceedsParams": {
