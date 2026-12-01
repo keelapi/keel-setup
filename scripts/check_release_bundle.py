@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_RELEASE_VERSION = "2026-12-01.1"
-PRODUCT_SOURCE_SHA256 = "3f9ae73d32bdcfd649c672877f3670ec7b9a71a0c8a39db4431598c778dcefd9"
+PRODUCT_SOURCE_SHA256 = "acfa113f987c459873afe76af46964f915be757ae02989f3a3f6d3a70a66f63b"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -40,6 +40,7 @@ EXPECTED_FILES = {
     "keel-policy/SKILL.md",
     "keel-policy/examples/README.md",
     "keel-policy/examples/stripe-refund-approval-enterprise.json",
+    "keel-policy/examples/stripe-refund-owner-okta-level.json",
     "keel-policy/examples/stripe-refund-approval.json",
     "keel-policy/reference/enforceability-report.schema.json",
     "keel-policy/reference/field-provenance.json",

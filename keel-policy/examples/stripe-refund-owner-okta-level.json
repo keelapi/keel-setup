@@ -1,0 +1,41 @@
+{
+  "name": "Stripe refunds with project-owner review at Okta level phrh (Production)",
+  "rules": [
+    {
+      "if": {
+        "all": [
+          {
+            "field": "context._keel.action_envelope.connector.identity.value",
+            "op": "eq",
+            "value": "stripe"
+          },
+          {
+            "field": "context._keel.action_envelope.connector.tool_name.value",
+            "op": "in",
+            "value": [
+              "create_refund",
+              "refund_payment"
+            ]
+          }
+        ]
+      },
+      "action": "require_human_review",
+      "require_attestation": {
+        "attestor": "project_owner",
+        "timeout_seconds": 3600,
+        "verification": {
+          "require": [
+            "idp_level"
+          ],
+          "idp_level": {
+            "identity_source_id": "00000000-0000-4000-8000-000000000000",
+            "identity_source_issuer": "https://example.okta.com",
+            "accepted_acr": [
+              "phrh"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

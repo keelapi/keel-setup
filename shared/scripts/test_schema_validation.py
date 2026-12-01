@@ -43,6 +43,59 @@ class SchemaSubsetValidatorTest(unittest.TestCase):
         for window in ("second", "per_second", "hour", "rolling_hour", "yearly"):
             self.assertTrue(schema_validation.validate({"window": window, "cap_micros": 100}, schema), window)
 
+    def test_review_verification_matches_where_keel_accepts_it(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        policy_schema = json.loads((root / "keel-policy/reference/policy-document.schema.json").read_text())
+        defs = policy_schema["$defs"]
+        identifier = "12345678-1234-4234-8234-123456789abc"
+        level = {"identity_source_id": identifier, "identity_source_issuer": "https://example.okta.com",
+                 "accepted_acr": ["phrh"]}
+        idp = {"require": ["idp_level"], "idp_level": level}
+        key = {"require": ["security_key"], "security_key": {}}
+        both = {"require": ["security_key", "idp_level"], "idp_level": level, "security_key": {}}
+
+        def ok(payload, name):
+            return schema_validation.validate(payload, defs[name], root_schema=policy_schema) == []
+
+        for verification in (idp, key, both, {**key, "version": 1, "idp_level": None},
+                             {"require": ["security_key"], "security_key": {"authenticator_class": "hardware_attested"}},
+                             {"require": ["idp_level"], "idp_level": {**level, "accepted_acr": ["phr", "urn:okta:loa:2fa:any"]}}):
+            self.assertTrue(ok(verification, "ReviewVerification"), verification)
+        for verification in ({"require": []}, {"require": ["idp_level"]}, {"require": ["security_key"]},
+                             {"require": ["webauthn"]}, {**idp, "security_key": {}}, {**key, "version": 2},
+                             {"require": ["idp_level", "idp_level"], "idp_level": level}, {**key, "unexpected": 1},
+                             {"require": ["security_key"], "security_key": {"authenticator_class": "platform"}},
+                             {"require": ["idp_level"], "idp_level": {**level, "accepted_acr": []}},
+                             {"require": ["idp_level"], "idp_level": {**level, "accepted_acr": ["phr", "phr"]}},
+                             {"require": ["idp_level"], "idp_level": {**level, "accepted_acr": ["ph rh"]}},
+                             {"require": ["idp_level"], "idp_level": {**level, "identity_source_issuer": " https://example.okta.com"}},
+                             {"require": ["idp_level"], "idp_level": {**level, "identity_source_id": "not-a-uuid"}}):
+            self.assertFalse(ok(verification, "ReviewVerification"), verification)
+
+        # Owner review: only attestor project_owner carries verification.
+        for verification in (idp, key, both):
+            self.assertTrue(ok({"attestor": "project_owner", "timeout_seconds": 60,
+                                "verification": verification}, "AttestationRequirement"))
+            self.assertFalse(ok({"attestor": "security_team", "timeout_seconds": 60,
+                                 "verification": verification}, "AttestationRequirement"))
+        self.assertTrue(ok({"attestor": "security_team", "timeout_seconds": 60}, "AttestationRequirement"))
+
+        # Typed approvers: a level only on user; a key on any person type.
+        selectors = {"org_role": ("role", "admin"), "approver_group": ("group_id", identifier),
+                     "team": ("team_slug", "reviewers"), "user": ("user_id", identifier),
+                     "email": ("email", "review@example.invalid"),
+                     "service_principal": ("service_principal_id", identifier)}
+        for kind, (selector, value) in selectors.items():
+            base = {"type": kind, "timeout_seconds": 60, selector: value}
+            self.assertTrue(ok(base, "ApprovalRequirement"), kind)
+            self.assertEqual(ok({**base, "verification": idp}, "ApprovalRequirement"), kind == "user", kind)
+            self.assertEqual(ok({**base, "verification": both}, "ApprovalRequirement"), kind == "user", kind)
+            self.assertEqual(ok({**base, "verification": key}, "ApprovalRequirement"),
+                             kind != "service_principal", kind)
+
+        example = json.loads((root / "keel-policy/examples/stripe-refund-owner-okta-level.json").read_text())
+        self.assertEqual(schema_validation.validate(example, policy_schema), [])
+
     def test_date_time_requires_an_unambiguous_rfc3339_instant(self):
         schema = {"type": "string", "format": "date-time"}
         for value in ("2026-11-06T12:00:00", "20261106T120000Z", "2026-11-06T12:00Z",
