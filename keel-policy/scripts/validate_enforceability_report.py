@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -14,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "shared" / "scripts"))
 from bounded_input import read_bytes
 from schema_validation import complexity_failures, validate as validate_schema  # noqa: E402
+from validate_feedback_report import RAW_ENV_TEXT, SENSITIVE_TEXT, TOKEN_TEXT  # noqa: E402
 
 MANIFEST = ROOT / "tools" / "public_surface.json"
 SCHEMA = ROOT / "keel-policy" / "reference" / "enforceability-report.schema.json"
@@ -23,6 +25,9 @@ MAX_REPORT_BYTES = 1_000_000
 BOUND_TOOL_NAME = "context._keel.action_envelope.connector.tool_name.value"
 PROHIBITED_KEYS = {"certified_action_contract_id", "activation", "is_active", "credential", "api_key", "token"}
 NON_EFFECTING_ACTIONS = {"preview"}
+# A long hex or base64 run is how a digest of the source would look; the intake
+# keeps no copy of the instructions, hashed or not.
+DIGEST_TEXT = re.compile(r"(?:\b[0-9a-fA-F]{32,}\b|[A-Za-z0-9+/_-]{40,}={0,2})")
 # Conservative positive availability contract. Other derived fields require a
 # future source-backed matrix update; global provenance alone is insufficient.
 SURFACE_FIELDS = {
@@ -42,6 +47,9 @@ ACTION_DEPENDENCIES: dict[str, tuple[str, ...] | None] = {
     # publishes no independently trusted offline evidence contract.
     "deny_if_rate_exceeds": None, "throttle_if_rate_exceeds": None,
     "deny_if_spike_detected": None, "deny_if_projected_monthly_ratio_exceeds": None,
+    # The money limit sums Keel-verified gateway amounts that are not a
+    # published policy field, so offline qualification has no contract for them.
+    "deny_if_value_exceeds": None,
     "require_budget_envelope": None, "constrain_permit_target": None,
     "constrain_work_authority": None,
 }
@@ -96,6 +104,68 @@ def _safe_outcome(rule: dict[str, Any]) -> str:
     if action == "deny" or str(action).startswith("deny_if_"):
         return "deny"
     return "proposal_only"
+
+
+def _intake_failures(intake: Any, policy: Any) -> list[str]:
+    """Bind a draft to the person's picks: no rule without a confirmed item.
+
+    Checks structure only. It cannot tell whether an item was really picked,
+    or whether a rule says what its item says; the human review does that.
+    """
+    if not isinstance(intake, dict) or not isinstance(intake.get("items"), list):
+        return []
+    failures: list[str] = []
+    rules = policy.get("rules") if isinstance(policy, dict) else None
+    rule_count = len(rules) if isinstance(rules, list) else 0
+    valid_refs = {f"rules[{index}]" for index in range(rule_count)}
+    mapped_by_confirmed: set[str] = set()
+    seen_ids: set[str] = set()
+    confirmed = 0
+    for index, item in enumerate(intake["items"]):
+        if not isinstance(item, dict):
+            continue
+        where = f"intake.items[{index}]"
+        item_id = item.get("item_id")
+        if isinstance(item_id, str):
+            if item_id in seen_ids:
+                failures.append(f"{where} repeats item_id {item_id!r}")
+            seen_ids.add(item_id)
+        evidence = item.get("source_evidence_safe")
+        if isinstance(evidence, str) and (
+            SENSITIVE_TEXT.search(evidence) or TOKEN_TEXT.search(evidence)
+            or RAW_ENV_TEXT.search(evidence) or DIGEST_TEXT.search(evidence)
+        ):
+            failures.append(f"{where} source_evidence_safe looks like a secret, a raw setting, or a digest; redact it or use a location")
+        decision = item.get("decision")
+        group = item.get("group")
+        refs = item.get("mapped_rule_refs") if isinstance(item.get("mapped_rule_refs"), list) else []
+        if group is None and decision != "unresolved":
+            failures.append(f"{where} is not yet sorted, so its decision must be unresolved")
+        for ref in refs:
+            if ref not in valid_refs:
+                failures.append(f"{where} maps to {ref!r}, which is not a rule in the drafted policy")
+        if decision == "confirmed":
+            confirmed += 1
+            if group != "A":
+                failures.append(f"{where} is confirmed but not in group A; only an enforceable-now item may be drafted")
+            if not refs and not item.get("blocked_reason"):
+                failures.append(f"{where} is confirmed but maps to no rule and states no blocked_reason")
+            mapped_by_confirmed.update(ref for ref in refs if ref in valid_refs)
+        elif refs:
+            failures.append(f"{where} is {decision} but maps to a rule; only a confirmed pick may produce a rule")
+    for ref in sorted(valid_refs - mapped_by_confirmed, key=lambda value: int(value[6:-1])):
+        failures.append(f"policy.{ref} maps to no confirmed intake item; a rule exists only for a pick")
+    status = intake.get("review_status")
+    if isinstance(policy, dict) and rule_count == 0:
+        failures.append("an intake draft with no rules is not a policy; set policy to null and say no policy was drafted")
+    if status in {"awaiting_picks", "nothing_picked"}:
+        if confirmed:
+            failures.append(f"review_status {status} cannot carry confirmed items")
+        if policy is not None:
+            failures.append(f"review_status {status} requires policy null; nothing is drafted without a pick")
+    elif status == "picks_recorded" and not confirmed:
+        failures.append("review_status picks_recorded requires at least one confirmed item")
+    return failures
 
 
 def validate(
@@ -175,6 +245,8 @@ def validate(
             if isinstance(item, dict) and (not isinstance(item.get("rule_reference"), str)
                                           or item["rule_reference"] not in expected_refs):
                 failures.append(f"enforceability[{entry_index}] must reference exactly one existing rules[index]")
+    if "intake" in report:
+        failures.extend(_intake_failures(report.get("intake"), policy))
     if isinstance(rules, list):
         for rule_index, rule in enumerate(rules):
             if not isinstance(rule, dict):

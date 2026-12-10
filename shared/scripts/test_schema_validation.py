@@ -43,6 +43,48 @@ class SchemaSubsetValidatorTest(unittest.TestCase):
         for window in ("second", "per_second", "hour", "rolling_hour", "yearly"):
             self.assertTrue(schema_validation.validate({"window": window, "cap_micros": 100}, schema), window)
 
+    def test_money_limit_params_match_what_keel_accepts(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        policy_schema = json.loads((root / "keel-policy/reference/policy-document.schema.json").read_text())
+        schema = policy_schema["$defs"]["DenyIfValueExceedsParams"]
+        self.assertEqual(schema["properties"]["window"]["enum"], ["hourly", "daily", "weekly", "monthly"])
+
+        def ok(params):
+            return schema_validation.validate(params, schema, root_schema=policy_schema) == []
+
+        base = {"window": "daily", "limits": {"USD": 50000}}
+        accepted = [base, {**base, "limits": {"USD": 1, "EUR": 10**15}},
+                    {**base, "scope": "all_money_actions", "count": "each_agent"},
+                    {**base, "limits": {f"A{chr(65 + i // 26)}{chr(65 + i % 26)}": 1 for i in range(32)}}]
+        for window in ("hourly", "weekly", "monthly"):
+            accepted.append({**base, "window": window})
+        for params in accepted:
+            self.assertTrue(ok(params), params)
+        refused = [{"limits": {"USD": 1}}, {"window": "daily"}, {**base, "window": "rolling_24h"},
+                   {**base, "window": "minute"}, {**base, "window": "request"}, {**base, "limits": {}},
+                   {**base, "limits": {"USD": 0}}, {**base, "limits": {"USD": 10**15 + 1}},
+                   {**base, "limits": {"USD": 1.0}}, {**base, "limits": {"USD": True}},
+                   {**base, "limits": {"USD": "100"}}, {**base, "limits": {"usd": 1}},
+                   {**base, "limits": {"US": 1}}, {**base, "limits": {"USD\n": 1}},
+                   {**base, "limits": {f"A{chr(65 + i // 26)}{chr(65 + i % 26)}": 1 for i in range(33)}},
+                   {**base, "scope": "all"}, {**base, "count": "each"}, {**base, "cap_micros": 1}]
+        for params in refused:
+            self.assertFalse(ok(params), params)
+
+        policy = {"name": "money limit", "rules": [{
+            "if": {"field": "context._keel.action_envelope.connector.identity.value", "op": "eq", "value": "stripe"},
+            "action": "deny_if_value_exceeds", "params": base}]}
+        self.assertEqual(schema_validation.validate(policy, policy_schema), [])
+
+    def test_open_object_keywords_validate_names_counts_and_values(self):
+        schema = {"type": "object", "minProperties": 1, "maxProperties": 2,
+                  "propertyNames": {"pattern": "^[a-z]+$"},
+                  "additionalProperties": {"type": "integer", "minimum": 1}}
+        self.assertEqual(schema_validation.validate({"a": 1, "b": 2}, schema), [])
+        for candidate in ({}, {"a": 1, "b": 2, "c": 3}, {"A": 1}, {"a": 0}, {"a": "1"}):
+            with self.subTest(candidate=candidate):
+                self.assertTrue(schema_validation.validate(candidate, schema))
+
     def test_review_verification_matches_where_keel_accepts_it(self):
         root = pathlib.Path(__file__).resolve().parents[2]
         policy_schema = json.loads((root / "keel-policy/reference/policy-document.schema.json").read_text())

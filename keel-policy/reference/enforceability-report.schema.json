@@ -46,6 +46,32 @@
         }
       }
     },
-    "human_next_step": {"type": "string", "minLength": 1, "maxLength": 2000}
+    "human_next_step": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "intake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_kind", "review_status", "items"],
+      "properties": {
+        "source_kind": {"enum": ["named_files", "pasted_text"]},
+        "review_status": {"enum": ["awaiting_picks", "picks_recorded", "nothing_picked"]},
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["item_id", "source_evidence_safe", "group", "decision", "mapped_rule_refs", "blocked_reason"],
+            "properties": {
+              "item_id": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[A-Za-z0-9._-]+$"},
+              "source_evidence_safe": {"type": "string", "minLength": 1, "maxLength": 240},
+              "group": {"enum": ["A", "B", "C", null]},
+              "decision": {"enum": ["confirmed", "declined", "unresolved", "not_applicable"]},
+              "mapped_rule_refs": {"type": "array", "maxItems": 50, "uniqueItems": true, "items": {"type": "string", "pattern": "^rules\\[(0|[1-9][0-9]{0,3})\\]$"}},
+              "blocked_reason": {"type": ["string", "null"], "minLength": 1, "maxLength": 1000}
+            }
+          }
+        }
+      }
+    }
   }
 }

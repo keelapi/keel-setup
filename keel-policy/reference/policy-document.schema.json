@@ -1588,6 +1588,120 @@
       "title": "DenyIfSpikeDetectedRule",
       "type": "object"
     },
+    "DenyIfValueExceedsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": "all_agents",
+          "enum": [
+            "all_agents",
+            "each_agent"
+          ],
+          "title": "Count",
+          "type": "string"
+        },
+        "limits": {
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000000000
+          },
+          "maxProperties": 32,
+          "minProperties": 1,
+          "title": "Limits",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z]{3}$",
+            "minLength": 3,
+            "maxLength": 3
+          }
+        },
+        "scope": {
+          "default": "same_action",
+          "enum": [
+            "same_action",
+            "all_money_actions"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "hourly",
+            "daily",
+            "weekly",
+            "monthly"
+          ],
+          "title": "Window",
+          "type": "string"
+        }
+      },
+      "required": [
+        "window",
+        "limits"
+      ],
+      "title": "DenyIfValueExceedsParams",
+      "type": "object"
+    },
+    "DenyIfValueExceedsRule": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "deny_if_value_exceeds",
+          "title": "Action",
+          "type": "string"
+        },
+        "approval_requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovalRequirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "if": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AllCondition"
+            },
+            {
+              "$ref": "#/$defs/AnyCondition"
+            },
+            {
+              "$ref": "#/$defs/NotCondition"
+            },
+            {
+              "$ref": "#/$defs/LeafCondition"
+            }
+          ],
+          "title": "If"
+        },
+        "params": {
+          "$ref": "#/$defs/DenyIfValueExceedsParams"
+        },
+        "require_attestation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttestationRequirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "if",
+        "action",
+        "params"
+      ],
+      "title": "DenyIfValueExceedsRule",
+      "type": "object"
+    },
     "DenyRule": {
       "additionalProperties": false,
       "properties": {
@@ -2147,6 +2261,7 @@
             "deny_if_projected_monthly_ratio_exceeds": "#/$defs/DenyIfProjectedMonthlyRatioExceedsRule",
             "deny_if_rate_exceeds": "#/$defs/DenyIfRateExceedsRule",
             "deny_if_spike_detected": "#/$defs/DenyIfSpikeDetectedRule",
+            "deny_if_value_exceeds": "#/$defs/DenyIfValueExceedsRule",
             "preview": "#/$defs/PreviewRule",
             "require_budget_envelope": "#/$defs/RequireBudgetEnvelopeRule",
             "require_human_review": "#/$defs/RequireHumanReviewRule",
@@ -2172,6 +2287,9 @@
           },
           {
             "$ref": "#/$defs/DenyIfRateExceedsRule"
+          },
+          {
+            "$ref": "#/$defs/DenyIfValueExceedsRule"
           },
           {
             "$ref": "#/$defs/DenyIfSpikeDetectedRule"

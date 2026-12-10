@@ -1,7 +1,7 @@
 {
   "bundle_schema_version": "keel.public_setup_bundle.v1",
-  "public_release_version": "2026-12-01.1",
-  "product_source_sha256": "acfa113f987c459873afe76af46964f915be757ae02989f3a3f6d3a70a66f63b",
+  "public_release_version": "2026-12-10.1",
+  "product_source_sha256": "6784a97df4c0676af240b6ceabe004ea623951831342d52b2afdb930c5b74861",
   "included_roots": [
     "keel-policy",
     "keel-setup",
