@@ -11,8 +11,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_RELEASE_VERSION = "2026-12-10.1"
-PRODUCT_SOURCE_SHA256 = "6784a97df4c0676af240b6ceabe004ea623951831342d52b2afdb930c5b74861"
+PUBLIC_RELEASE_VERSION = "2026-12-10.2"
+PRODUCT_SOURCE_SHA256 = "3a3274f0d28f63da5f748837b8c1536939162e00ad761aac31c4f1fded7bc8a1"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -44,6 +44,7 @@ EXPECTED_FILES = {
     "keel-policy/examples/stripe-refund-approval.json",
     "keel-policy/reference/enforceability-report.schema.json",
     "keel-policy/reference/field-provenance.json",
+    "keel-policy/reference/money-actions.json",
     "keel-policy/reference/fields.md",
     "keel-policy/reference/policy-document.schema.json",
     "keel-policy/scripts/validate_enforceability_report.py",
