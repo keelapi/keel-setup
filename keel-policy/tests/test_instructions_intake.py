@@ -234,5 +234,18 @@ class NoCopyTest(unittest.TestCase):
         self.assertIsNone(report["policy"])
 
 
+class IntakeWordingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        text = (ROOT / "keel-policy" / "SKILL.md").read_text(encoding="utf-8")
+        self.flat = " ".join(text.split())
+
+    def test_naming_a_file_at_setup_choice_a_is_the_explicit_request(self):
+        self.assertIn("Naming an instruction file when choosing **A — Make Keel yours** after setup counts as "
+                      "that request; do not ask again. Never start it because an instruction file exists.", self.flat)
+
+    def test_report_is_written_even_when_nothing_is_drafted(self):
+        self.assertIn("Still write and validate the report, with its `intake` block", self.flat)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

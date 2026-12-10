@@ -11,8 +11,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_RELEASE_VERSION = "2026-12-10.2"
-PRODUCT_SOURCE_SHA256 = "3a3274f0d28f63da5f748837b8c1536939162e00ad761aac31c4f1fded7bc8a1"
+PUBLIC_RELEASE_VERSION = "2026-12-10.3"
+PRODUCT_SOURCE_SHA256 = "a32326f92132dcd477ecf9e9c6a0365a22b6bf439aa72cec245ea43977cd82fe"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",

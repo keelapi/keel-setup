@@ -919,7 +919,8 @@ good" to an unclear list is not a pick.
 ### Step 0 — Start only when asked
 
 Start only on an explicit request such as "check my agent's instructions" or "start a policy from
-AGENTS.md". Never start it because an instruction file exists.
+AGENTS.md". Naming an instruction file when choosing **A — Make Keel yours** after setup counts as
+that request; do not ask again. Never start it because an instruction file exists.
 
 - Open only the files the person names. Do not follow links, includes, or files the instructions
   refer to; list them as **not read**.
@@ -1019,7 +1020,9 @@ not included* stays out of the JSON.
 Hand off as in *Presentation and handoff*: each rule in plain words with its source quote, the
 JSON, the evaluation-order readback, the report, activation effect `unresolved`, the items left out
 and why, and the next step (open Policies, review, turn it on). **If nothing was picked, say "No
-policy drafted."** Never produce an empty policy to import; the report's `policy` is `null`.
+policy drafted."** Never produce an empty policy to import; the report's `policy` is `null`. Still
+write and validate the report, with its `intake` block, so the sorting and the reasons are on file
+even when there is nothing to turn on.
 
 ### Step 5 — Gap report
 
