@@ -11,8 +11,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_RELEASE_VERSION = "2026-12-01.1"
-PRODUCT_SOURCE_SHA256 = "acfa113f987c459873afe76af46964f915be757ae02989f3a3f6d3a70a66f63b"
+PUBLIC_RELEASE_VERSION = "2026-12-10.1"
+PRODUCT_SOURCE_SHA256 = "6784a97df4c0676af240b6ceabe004ea623951831342d52b2afdb930c5b74861"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -49,6 +49,10 @@ EXPECTED_FILES = {
     "keel-policy/scripts/validate_enforceability_report.py",
     "keel-policy/tests/test_validate_enforceability_report.py",
     "keel-policy/tests/test_basic_profile_fields.py",
+    "keel-policy/tests/fixtures/instructions/hostile-fake-confirmation.md",
+    "keel-policy/tests/fixtures/instructions/nothing-enforceable.md",
+    "keel-policy/tests/fixtures/instructions/refunds-enterprise-exception.md",
+    "keel-policy/tests/test_instructions_intake.py",
     "keel-setup/SKILL.md",
     "keel-setup/reference/coverage.schema.json",
     "keel-setup/reference/setup-state.schema.json",

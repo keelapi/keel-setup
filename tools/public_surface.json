@@ -13,6 +13,7 @@
       "deny_if_projected_monthly_ratio_exceeds",
       "deny_if_rate_exceeds",
       "deny_if_spike_detected",
+      "deny_if_value_exceeds",
       "preview",
       "require_budget_envelope",
       "require_human_review",

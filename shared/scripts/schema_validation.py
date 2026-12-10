@@ -18,7 +18,8 @@ SUPPORTED = {
     "$schema", "$id", "title", "description", "type", "additionalProperties", "required",
     "properties", "items", "enum", "const", "minLength", "maxLength", "minItems", "maxItems",
     "uniqueItems", "minimum", "maximum", "exclusiveMinimum", "anyOf", "oneOf", "pattern",
-    "format", "$defs", "$ref", "default", "discriminator",
+    "format", "$defs", "$ref", "default", "discriminator", "propertyNames", "minProperties",
+    "maxProperties",
 }
 
 
@@ -111,13 +112,25 @@ def _validate(
         required = set(schema.get("required", []))
         for key in sorted(required - set(instance)):
             failures.append(f"{path}: missing required property {key!r}")
+        if len(instance) < schema.get("minProperties", 0):
+            failures.append(f"{path}: has fewer than {schema['minProperties']} properties")
+        if "maxProperties" in schema and len(instance) > schema["maxProperties"]:
+            failures.append(f"{path}: has more than {schema['maxProperties']} properties")
         properties = schema.get("properties", {})
-        if schema.get("additionalProperties") is False:
+        additional = schema.get("additionalProperties")
+        if additional is False:
             for key in sorted(set(instance) - set(properties)):
                 failures.append(f"{path}: unknown property {key!r}")
+        names = schema.get("propertyNames")
+        if isinstance(names, dict):
+            for key in instance:
+                for failure in _validate(key, names, path, root_schema=root_schema, budget=budget):
+                    failures.append(f"{failure} (property name {key!r})")
         for key, value in instance.items():
             if key in properties:
                 failures.extend(_validate(value, properties[key], f"{path}.{key}", root_schema=root_schema, budget=budget))
+            elif isinstance(additional, dict):
+                failures.extend(_validate(value, additional, f"{path}.{key}", root_schema=root_schema, budget=budget))
     if isinstance(instance, list):
         if len(instance) < schema.get("minItems", 0):
             failures.append(f"{path}: has fewer than {schema['minItems']} items")
