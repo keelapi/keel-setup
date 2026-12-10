@@ -468,6 +468,12 @@ project's **Budgets**.
   action whose amount Keel could not verify is denied (`value_cap_amount_unknown`); a missing
   amount never counts as zero. A request that is not a managed money action is not covered by the
   rule at all, so say which calls it applies to.
+- **Only listed money actions count.** `reference/money-actions.json` lists the connector and
+  tool pairs whose amount Keel verifies. Matching is exact, on the lower-case connector identity
+  the person registered: a rule scoped to `Stripe` instead of `stripe`, or to a tool not on the
+  list, never applies, and `scripts/validate_enforceability_report.py` rejects it. Ask for the
+  registered connector name rather than guessing, and if the person's tool is not listed, say the
+  money limit cannot cover it yet.
 - **`limits` is per currency, in minor units.** `{"USD": 50000}` is $500.00 — cents, not micros
   and not dollars. Each currency is capped on its own; there is no conversion. A money action in
   a currency the rule does not list is denied (`value_cap_currency_mismatch`), so an unlisted
@@ -986,6 +992,14 @@ calendar window may map to a money limit (*What a money limit does*); a rolling 
 
 If a picked item's behaviour, scope, approver, window or amount changes afterwards, ask again.
 
+If a picked item turns out to be blocked while you draft (it needs a fact Keel cannot trust, or a
+decision only the person can make), do not just stop. Say in one sentence what blocks it, then ask
+the questions that would unblock it, one at a time, in plain words: for example "Which connector
+did you register for your production apps?" when "production" is otherwise only something the
+agent says about itself, or "Who should approve these, and how long should a request wait?" when
+a review is missing its approver or timeout. If no answer could unblock it, it moves to C, with
+the reason.
+
 ### Step 4 — Draft only what was picked
 
 Build the policy from picked items only, validate it against the bundled schema, and record the
@@ -1036,6 +1050,17 @@ differently from its documentation, offer a bug report instead.
 
 On a yes, follow *Feedback* below: one feature request per gap type, written in general words
 ("block customer contact outside the recipient's local hours"), never the instruction text.
+Write each one so a reader who has never seen Keel's internals understands it: what the person
+wanted to stop, why it matters to them, and what Keel would need to check. No field paths, rule
+names or coined labels, and no greeting to a named person. Two gaps of different kinds are two
+separate requests, never one combined list. For example:
+
+> Subject: Feature request: limit refunds per customer, not only in total
+>
+> My agent issues refunds. I'd like Keel to stop it from refunding the same customer more than
+> once a week. Keel can limit the total refunded in a day, but it can't tell which customer a
+> refund is for, so I can only enforce this in my agent's instructions today.
+
 Including the original sentence is a separate opt-in for that request; redact it and show it in
 the preview. Prepare a subject and body addressed to **support@keelapi.com** for the person to
 paste into their own mail app. The skill never sends, opens a channel, or keeps a copy. On a no,

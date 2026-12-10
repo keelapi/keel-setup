@@ -124,11 +124,46 @@ class EnforceabilityValidatorTest(unittest.TestCase):
         candidate["policy"]["rules"][0]["params"] = {"allowed": ["example-model"]}
         self.assertTrue(any("model" in error and "no enforceability" in error for error in validate(candidate)))
         for action in ("deny_if_rate_exceeds", "throttle_if_rate_exceeds", "deny_if_spike_detected",
-                       "deny_if_projected_monthly_ratio_exceeds", "require_budget_envelope", "deny_if_value_exceeds"):
+                       "deny_if_projected_monthly_ratio_exceeds", "require_budget_envelope"):
             candidate["policy"]["rules"][0]["action"] = action
             self.assertTrue(any("no pinned trusted evidence" in error for error in validate(candidate)), action)
         candidate["policy"]["rules"][0].update(action="deny_if_cost_exceeds", params={"window": "request", "cap_micros": 100})
         self.assertTrue(any("estimated_cost_usd_micros" in error for error in validate(candidate)))
+
+    def money_limit(self, connector="stripe", tool="stripe.refund.create"):
+        identity = validator.CONNECTOR_IDENTITY
+        candidate = report(field=identity, status="trusted", replacement=None)
+        entry = candidate["enforceability"][0]
+        entry.update(safe_outcome="deny", provenance=PROVENANCE["fields"].get(identity, "unresolved"))
+        candidate["enforceability"].append({**entry, "field": validator.BOUND_TOOL_NAME,
+                                            "provenance": PROVENANCE["fields"].get(validator.BOUND_TOOL_NAME, "unresolved")})
+        candidate["policy"] = {"name": "Refunds: shared USD 2,000 per UTC day", "rules": [{
+            "if": {"all": [{"field": identity, "op": "eq", "value": connector},
+                           {"field": validator.BOUND_TOOL_NAME, "op": "eq", "value": tool}]},
+            "action": "deny_if_value_exceeds",
+            "params": {"window": "daily", "limits": {"USD": 200000}, "scope": "same_action", "count": "all_agents"},
+        }]}
+        candidate["readback"] = validator.derive_readback(candidate["policy"])
+        return candidate
+
+    def test_money_limit_on_a_counted_money_action_passes(self):
+        self.assertEqual(validate(self.money_limit()), [])
+
+    def test_money_limit_on_an_uncounted_action_would_never_apply(self):
+        for connector, tool in (("stripe", "stripe.customer.create"), ("Stripe", "stripe.refund.create"),
+                                ("payments", "stripe.refund.create")):
+            errors = validate(self.money_limit(connector, tool))
+            self.assertTrue(any("would never apply" in error for error in errors), (connector, tool))
+
+    def test_money_limit_still_needs_trusted_condition_leaves(self):
+        candidate = self.money_limit()
+        candidate["enforceability"][0]["status"] = "untrusted"
+        self.assertTrue(any("without independently trusted" in error for error in validate(candidate)))
+
+    def test_money_actions_reference_is_well_formed(self):
+        actions = validator._money_actions()
+        self.assertIn(("stripe", "stripe.refund.create"), actions)
+        self.assertTrue(all(connector == connector.lower() for connector, _ in actions))
 
     def test_empty_compounds_cannot_drive_automatic_actions_at_any_depth(self):
         for condition in ({"all": []}, {"any": []}, {"not": {"all": []}},

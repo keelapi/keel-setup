@@ -21,6 +21,8 @@ MANIFEST = ROOT / "tools" / "public_surface.json"
 SCHEMA = ROOT / "keel-policy" / "reference" / "enforceability-report.schema.json"
 PROVENANCE = ROOT / "keel-policy" / "reference" / "field-provenance.json"
 POLICY_SCHEMA = ROOT / "keel-policy" / "reference" / "policy-document.schema.json"
+MONEY_ACTIONS = ROOT / "keel-policy" / "reference" / "money-actions.json"
+CONNECTOR_IDENTITY = "context._keel.action_envelope.connector.identity.value"
 MAX_REPORT_BYTES = 1_000_000
 BOUND_TOOL_NAME = "context._keel.action_envelope.connector.tool_name.value"
 PROHIBITED_KEYS = {"certified_action_contract_id", "activation", "is_active", "credential", "api_key", "token"}
@@ -47,9 +49,11 @@ ACTION_DEPENDENCIES: dict[str, tuple[str, ...] | None] = {
     # publishes no independently trusted offline evidence contract.
     "deny_if_rate_exceeds": None, "throttle_if_rate_exceeds": None,
     "deny_if_spike_detected": None, "deny_if_projected_monthly_ratio_exceeds": None,
-    # The money limit sums Keel-verified gateway amounts that are not a
-    # published policy field, so offline qualification has no contract for them.
-    "deny_if_value_exceeds": None,
+    # The money limit sums Keel-verified gateway amounts. Its published contract
+    # is reference/money-actions.json: only listed (connector, tool) pairs count,
+    # and an unverified amount is denied, never counted as zero. It consumes no
+    # policy field, so it adds no implicit field; see _money_limit_failures.
+    "deny_if_value_exceeds": (),
     "require_budget_envelope": None, "constrain_permit_target": None,
     "constrain_work_authority": None,
 }
@@ -63,6 +67,35 @@ def _action_dependencies(rule: dict[str, Any]) -> tuple[str, ...] | None:
     if action == "deny_if_cost_exceeds" and (not isinstance(params, dict) or params.get("window") != "request"):
         return None  # Window spend is not a published field/capability contract.
     return ACTION_DEPENDENCIES.get(action)
+
+
+def _pinned_values(condition: Any, field: str) -> set[str] | None:
+    """Values an ``eq`` leaf on ``field`` requires in a top-level conjunction."""
+    leaves = condition.get("all") if isinstance(condition, dict) and isinstance(condition.get("all"), list) else [condition]
+    for leaf in leaves:
+        if isinstance(leaf, dict) and leaf.get("field") == field and leaf.get("op") == "eq" and isinstance(leaf.get("value"), str):
+            return {leaf["value"]}
+    return None
+
+
+def _money_actions() -> set[tuple[str, str]]:
+    data = json.loads(MONEY_ACTIONS.read_text(encoding="utf-8"))
+    return {(item["connector"], item["tool"]) for item in data["actions"]}
+
+
+def _money_limit_failures(rule: dict[str, Any], rule_index: int, money_actions: set[tuple[str, str]]) -> list[str]:
+    """A money limit scoped only to uncounted actions would never apply."""
+    if rule.get("action") != "deny_if_value_exceeds":
+        return []
+    connectors = _pinned_values(rule.get("if"), CONNECTOR_IDENTITY)
+    tools = _pinned_values(rule.get("if"), BOUND_TOOL_NAME)
+    if connectors is None and tools is None:
+        return []
+    if any((connectors is None or connector in connectors) and (tools is None or tool in tools)
+           for connector, tool in money_actions):
+        return []
+    return [f"policy.rules[{rule_index}] money limit is scoped to a connector and tool Keel does not count "
+            "as a money action (reference/money-actions.json), so it would never apply"]
 
 
 def _walk(value: Any):
@@ -254,6 +287,7 @@ def validate(
             fields = _condition_fields(rule.get("if"))
             if rule.get("action") not in NON_EFFECTING_ACTIONS and not fields:
                 failures.append(f"policy.rules[{rule_index}] automatic action requires a trusted condition leaf")
+            failures.extend(_money_limit_failures(rule, rule_index, _money_actions()))
             dependencies = _action_dependencies(rule)
             if dependencies is None:
                 failures.append(f"policy.rules[{rule_index}] implicit runtime facts/capabilities have no pinned trusted evidence contract")

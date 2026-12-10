@@ -1,0 +1,23 @@
+{
+  "description": "The managed money actions whose amount Keel verifies and a money limit (deny_if_value_exceeds) counts, keyed by the registered connector identity and the tool name. A connector and tool not listed here is not a money action for the limit: a rule scoped only to it never applies. Matching is exact, on the lower-case connector identity.",
+  "source": "keel-api app/services/platform_safety_floor.py VERIFIED_SNAPSHOT_FLOOR_PROFILES at c641ebb941868b71971b9406d82ac52038d2b877",
+  "fail_closed": "On a listed action, an amount or currency Keel could not verify is denied (value_cap_amount_unknown); it never counts as zero.",
+  "actions": [
+    {"connector": "odoo", "tool": "ap.invoice.payment.release"},
+    {"connector": "payments", "tool": "collections.payment.collect"},
+    {"connector": "payments", "tool": "collections.payment_plan.create"},
+    {"connector": "payments", "tool": "insurance.claim.payment.send"},
+    {"connector": "payments", "tool": "payment.invoice.pay"},
+    {"connector": "stripe", "tool": "benefits.payment.issue"},
+    {"connector": "stripe", "tool": "commerce.item.purchase"},
+    {"connector": "stripe", "tool": "commerce.merchant.pay"},
+    {"connector": "stripe", "tool": "customer.credit.issue"},
+    {"connector": "stripe", "tool": "payment.invoice.pay"},
+    {"connector": "stripe", "tool": "payment.refund"},
+    {"connector": "stripe", "tool": "stripe.payment_intent.create"},
+    {"connector": "stripe", "tool": "stripe.refund.create"},
+    {"connector": "stripe", "tool": "stripe.transfer.create"},
+    {"connector": "mpp-test", "tool": "metered.compute.units.purchase"},
+    {"connector": "x402-test", "tool": "metered.api.usage.purchase"}
+  ]
+}
