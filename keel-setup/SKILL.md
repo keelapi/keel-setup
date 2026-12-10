@@ -557,7 +557,8 @@ Questions or feedback? We're listening.
 **Now make it yours.** What would you like to do next?
 
 **A — Make Keel yours.** I can inspect this app and help you decide what should run freely, need
-approval, or be blocked.
+approval, or be blocked. If your agent already has instructions (a system prompt or `AGENTS.md`),
+name the file and I'll start from the rules it already states.
 
 **B — Connect your application.** I can show you how to give your actual application its Runtime key
 safely.
@@ -633,6 +634,11 @@ editor's **Paste a policy from your coding agent** → **Load into editor** → 
 **Save draft** flow. The human reviews and turns it on. Respect plan/authoring restrictions; if the
 import surface is unavailable, report that rather than weakening the policy. Do not introduce another
 authoring service or activate the draft.
+
+If the human names an agent instruction file when choosing A ("A, start from `AGENTS.md`"), that is
+the explicit request `keel-policy` needs: go straight to its *Start from your agent's instructions*
+mode on that file only, without asking again. Never pick a file for them, and never start that mode
+because an instruction file exists.
 
 #### Keel's authoring context — obtained without the key entering this conversation
 

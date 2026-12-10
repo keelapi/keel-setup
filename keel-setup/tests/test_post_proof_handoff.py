@@ -109,6 +109,13 @@ class PostProofSuccessDefaultTest(unittest.TestCase):
         self.assertLess(make_yours, connect)
         self.assertLess(connect, done)
 
+    def test_make_keel_yours_offers_starting_from_agent_instructions(self):
+        make_yours = self.block[self.block.index("**A — Make Keel yours.**"):self.block.index("**B — Connect your application.**")]
+        self.assertIn("name the file and I'll start from the rules it already states.", make_yours)
+        section = self.skill[self.skill.index("### Make Keel yours"):]
+        self.assertIn("that is\nthe explicit request `keel-policy` needs", section)
+        self.assertIn("Never pick a file for them, and never start that mode\nbecause an instruction file exists.", section)
+
     def test_stay_connected_is_optional_and_only_after_success(self):
         self.assertLess(self.block.index("✓ A blocked request was stopped by Keel"),
                         self.block.index("**Stay connected with Keel**"))
