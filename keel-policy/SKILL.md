@@ -490,6 +490,14 @@ project's **Budgets**.
   `context._keel.verified_agent_principal_id` and use `each_agent`.
 - Going over the limit is denied (`value_cap_exceeded`). The limit is on what Keel authorized,
   not a measurement of what the provider finally moved.
+- A money call whose result is unclear is recorded as `outcome_unknown`. It is settled with
+  `POST /v1/executions/{id}/reconcile` from exactly one source: a signed provider receipt, a
+  provider lookup, or an owner attestation. Never retry the call to find out.
+- Helpers: when an agent hands a helper part of its **Budgets** allocation with
+  `budget_partition`, the helper's share is carved from what the parent has left, and asking for
+  more is refused (409 `agent_child_allocation_exceeds_parent_remaining`). That applies to
+  Budgets, not to this money limit: `each_agent` counts only the requesting agent's own verified
+  total. If helpers must share one total with their parent, ask whether `all_agents` is meant.
 
 `scope` and `count` have defaults, but which total the user meant is their decision: "no more
 than $2,000 of refunds a day" does not say whether that is per agent or shared. Ask once when it
