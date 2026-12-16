@@ -829,23 +829,33 @@ status, and every retry generates a fresh timestamp and a new nonce inside the a
 | 500 `provider_request_invalid`, stage `dispatch`, decision `allow` | Keel allowed; provider request construction failed. `input.text` produces this. | Send provider-native `input.messages`. This is not a denial and must never be reported as one. |
 | 400 `provider_required` | The verification profile did not resolve the model to one provider. | Report a Keel verification-profile defect. Do not ask the human to choose a provider. |
 | 400 unknown model, or `unsupported_operation` | The authoritative profile is stale or unsupported for this execution surface, so the intended policy proof did not occur. | Report a Keel release or profile defect. Do not substitute a more convenient model. |
-| `pricing_not_configured` | Required route pricing is absent. | Report a Keel registry or pricing defect. Do not edit policy or substitute another profile model. |
+| 403 or 500 `pricing_not_configured`, or 503 `budget.pricing_unavailable` | Required route pricing is absent. | Report a Keel registry or pricing defect. Do not edit policy or substitute another profile model. |
 | 403 + `denied` + stage `permit` + decision `deny` | Keel denied before provider dispatch. | Expected for the denied model. If it happened to the allowed model, ask the human to inspect the active control. |
+| 403 `permit_exact_target_mismatch`, stage `dispatch` | The final provider or model is not the one the Permit names; the provider was not called. | Report it. Never retry against another provider or model; send the call to the target the Permit names. |
 | Any HTTP + `failed` + stage `dispatch` + decision `allow` | Keel allowed; the provider or dispatch failed. Its HTTP status can also be 403. | Diagnose provider credential, model access, quota, endpoint, or connector. Never report this as Keel blocking the call. |
 | 503 `provider_outbound_blocked`, stage `dispatch`, decision `allow` | Outbound dispatch was blocked; a missing connector credential produces this. | Ask the human to inspect the intended direct connector, its enabled state, and its credential. |
 | 503 `execution_disabled` or `project_execution_disabled` | Global or project execution is off. This is not a policy decision. | Report the blocker, or ask the human to inspect project execution state. |
+| 500 or 503 whose error carries `fault: "keel"` (in `error`, or in `error.details` for a Permit-stage refusal), for example `internal_error`, `budget.evaluation_unavailable`, `permit.timestamp_unavailable` | A Keel-side problem, not the organization's rules. Provider failures never carry this marker. | Report it as a Keel-side failure, never as a policy refusal. Do not change policy or the profile pair. |
+| 429 `rate_limited` with `Retry-After` | Keel's project rate limit (`asserts_customer_policy_denial: false`), not the organization's rules. | Never report it as a deny. Wait the `Retry-After` seconds before any retry. |
 | 403 `policy_authoring_level_exceeded`, authoring level `template` | Starter rejected custom policy authoring. Reported by the human; this skill never authors policy. | Keep the draft a proposal. Ask the human to use a shipped template or choose a plan that supports it. Never weaken the draft to fit. |
 | 409 `connector_already_exists` | The connector tuple already exists. Reported by the human; this skill never creates connectors. | Ask the human to adopt or enable the existing connector rather than creating another. |
 
 Retry only the freshness-shaped and transport-shaped failures — `request_not_fresh`, `nonce_reuse`,
 and a transport failure — and only with a newly generated timestamp and nonce. Bound retries and stop
-after the second consecutive failure of the same classification. Everything else in the table is a diagnosis to report,
+after the second consecutive failure of the same classification. A 429 `rate_limited` may be retried the
+same way, but only after its `Retry-After`. Everything else in the table is a diagnosis to report,
 not a condition to retry into. A retry never changes the verification profile's provider or model pair, never
 substitutes a different control, and never re-runs a step the human owns.
 
 When more than one cause maps to the same public error, say what is known and list the checks rather
 than pretending the body distinguishes them. `request_not_fresh` in particular does not say whether the
 timestamp was missing, malformed, or stale, or whether the nonce was missing or too short.
+
+A refusal before evaluation on Permit creation or a managed MCP tool call (403, 429 or 503) may
+carry a top-level `signed_refusal`. It grants no authority. Save it and verify it offline with
+keel-verifier (`keel-verify refusal.json --public-key ...`); the SDKs expose it as Python
+`KeelError.signed_refusal`, TypeScript `KeelError.signedRefusal` (keel-sdk 0.5.4) and Go
+`SignedRefusal()` (keel-go v0.8.0) and do not verify it.
 
 The MCP Action Mapping state-F surface is not served on this revision. Do not invent its error codes,
 and do not derive a mapping diagnosis from this table.
