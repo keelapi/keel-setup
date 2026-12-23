@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_RELEASE_VERSION = "2026-12-22.1"
-PRODUCT_SOURCE_SHA256 = "17b06f52f058b3537129a013e2c3df7ddea6fec4d77802309b6e6ede03470837"
+PRODUCT_SOURCE_SHA256 = "416684f867fec87a660d5e25f1141818630d9addc42f1f723b750f05ae77de47"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",

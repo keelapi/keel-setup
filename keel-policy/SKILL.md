@@ -780,12 +780,11 @@ A policy document may carry one optional `offline` block beside `rules`:
 The enforcer reads the same active policies, with these differences. Put them in the readback:
 
 - **No matching rule means refused.** Online, an unmatched action is allowed. Offline it is refused,
-  so the draft needs an explicit `allow` for each tool that should work.
+  so each tool that should work needs an explicit `allow` (see below for who writes it).
 - **A deny wins in any order,** and an approval requirement or `require_human_review` refuses the
   call until the link is back.
-- **Few conditions are readable at the site:** `action.name`, `model`, `provider`, and
-  `action.attributes.trusted_facts.` followed by `tool_name`, `table`, `row_count`, `row_limit`,
-  `predicate_present` or `restricted_field_classification`; with `eq`, `in`, `gt`, `gte`, `lte`.
+- **Few conditions are readable at the site.** Of the published fields, only `action.name`, `model`,
+  `provider` and `action.attributes.trusted_facts.tool_name`; with `eq`, `in`, `gt`, `gte`, `lte`.
 - **An unreadable rule fails closed.** An `allow` it cannot read is dropped. Any other rule it
   cannot read refuses **every** call at the site. That includes a rule naming a tool by
   `context._keel.action_envelope.connector.tool_name.value`, the field to use online.
@@ -797,6 +796,11 @@ This creates a real tension. At the site, a tool is named by
 that same field is `caller_asserted`, so an `allow` on it is weak there. Policies apply to the whole
 project, so propose a separate project for the site's agent and let the user choose. If they keep one
 project, state both effects in the handoff.
+
+**Do not draft the `allow` for a site tool as ready to use.** It rests on a `caller_asserted` field, so
+the handoff check refuses it as an automatic outcome, and it should. Do not mark the field trusted
+or change the report to get past the check. Say in the handoff that this rule is left for the human
+to write in **Policies**, name the tool and field it needs, and say what it allows online.
 
 After saving, the human runs **Check** under **Budgets**, **Offline enforcement**. That report, not
 this draft, says which rules and tools apply at the site.

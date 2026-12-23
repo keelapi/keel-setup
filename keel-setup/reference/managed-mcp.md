@@ -47,11 +47,13 @@ stay in Keel, never with the agent.
 ## Connecting the client
 
 `keel-mcp-ingress` is a stdio MCP server that forwards each tool call to Keel. Install the released
-version in its own virtual environment (Python 3.11 or newer):
+version in a new virtual environment of its own (Python 3.11 or newer), in a folder that does not exist
+yet and is outside the application's code. Files in the application folder, or in an environment
+already there, could otherwise run during the install:
 
 ```text
-python3 -m venv .venv
-.venv/bin/python -m pip install keel-mcp-ingress==0.1.1
+python3 -I -m venv ~/keel-mcp-ingress
+~/keel-mcp-ingress/bin/python -I -m pip install keel-mcp-ingress==0.1.1
 ```
 
 Write the client entry with a placeholder and have the human replace it:
@@ -60,7 +62,7 @@ Write the client entry with a placeholder and have the human replace it:
 {
   "mcpServers": {
     "keel": {
-      "command": "/absolute/path/to/.venv/bin/keel-mcp",
+      "command": "/absolute/path/to/keel-mcp-ingress/bin/keel-mcp",
       "env": {
         "KEEL_BASE_URL": "https://api.keelapi.com",
         "KEEL_API_KEY": "HUMAN_ENTERS_AGENT_BOUND_CLIENT_KEY",
