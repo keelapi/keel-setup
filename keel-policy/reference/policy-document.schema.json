@@ -2235,6 +2235,64 @@
       ],
       "title": "ThrottleIfRateExceedsRule",
       "type": "object"
+    },
+    "OfflineTool": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:.*\\S)?$",
+          "maxLength": 255,
+          "title": "Tool"
+        },
+        "connector": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:.*\\S)?$",
+          "maxLength": 64,
+          "title": "Connector"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Classification"
+        }
+      },
+      "required": [
+        "tool",
+        "connector"
+      ],
+      "title": "OfflineTool",
+      "type": "object"
+    },
+    "OfflineBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/OfflineTool"
+          },
+          "maxItems": 500,
+          "title": "Tools",
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "tools"
+      ],
+      "title": "OfflineBlock",
+      "type": "object"
     }
   },
   "$id": "https://raw.githubusercontent.com/keelapi/keel-setup/main/keel-policy/reference/policy-document.schema.json",
@@ -2322,6 +2380,18 @@
       },
       "title": "Rules",
       "type": "array"
+    },
+    "offline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OfflineBlock"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Offline"
     }
   },
   "required": [

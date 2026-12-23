@@ -755,6 +755,52 @@ exists, check the schema rather than guessing.
 **Regex is restricted.** At most 10 `matches_regex` conditions per document, and unsafe
 constructs (backreferences, lookarounds, nested quantifiers) are rejected outright.
 
+### Rules for a site that goes offline
+
+Use this only when the user asks for rules an agent will follow at a site while Keel cannot be
+reached. The feature is by invitation and off by default, and needs the `full` profile. Setup steps
+are in the setup skill's `reference/offline-enforcement.md`.
+
+A policy document may carry one optional `offline` block beside `rules`:
+
+```json
+"offline": {
+  "tools": [
+    { "tool": "ticket.create", "connector": "custom_mcp", "classification": "non_financial" }
+  ]
+}
+```
+
+- **Listing a tool allows nothing.** It lets a lease name the tool. The rules still settle each call.
+- **`classification` is the user's statement.** Ask them for it per tool. Never infer it from a
+  tool's name or description. Leave a tool out when they have not said it moves no money.
+- **`connector`** is the registered connector identity; for a site tool it is `custom_mcp`. Each tool
+  and connector pair appears once.
+
+The enforcer reads the same active policies, with these differences. Put them in the readback:
+
+- **No matching rule means refused.** Online, an unmatched action is allowed. Offline it is refused,
+  so the draft needs an explicit `allow` for each tool that should work.
+- **A deny wins in any order,** and an approval requirement or `require_human_review` refuses the
+  call until the link is back.
+- **Few conditions are readable at the site:** `action.name`, `model`, `provider`, and
+  `action.attributes.trusted_facts.` followed by `tool_name`, `table`, `row_count`, `row_limit`,
+  `predicate_present` or `restricted_field_classification`; with `eq`, `in`, `gt`, `gte`, `lte`.
+- **An unreadable rule fails closed.** An `allow` it cannot read is dropped. Any other rule it
+  cannot read refuses **every** call at the site. That includes a rule naming a tool by
+  `context._keel.action_envelope.connector.tool_name.value`, the field to use online.
+- **Of the parameterized actions,** only `throttle_if_rate_exceeds` (a window of at most 3600 seconds
+  and at most 100 requests) and `deny_if_model_not_in` carry over. The rest refuse every call.
+
+This creates a real tension. At the site, a tool is named by
+`action.attributes.trusted_facts.tool_name`, which the enforcer takes from the call itself. Online
+that same field is `caller_asserted`, so an `allow` on it is weak there. Policies apply to the whole
+project, so propose a separate project for the site's agent and let the user choose. If they keep one
+project, state both effects in the handoff.
+
+After saving, the human runs **Check** under **Budgets**, **Offline enforcement**. That report, not
+this draft, says which rules and tools apply at the site.
+
 ### Which `action_envelope` fields to author against
 
 Do not use `action.name` as the identity of an MCP tool. It is published as `caller_asserted`. For an
@@ -883,6 +929,8 @@ Work this before showing anyone a draft.
 - [ ] **Review verification.** Any `verification` was asked for by the user, sits where the
       schema allows it, and names an identity source the user gave you. No rule names both
       `require_attestation` and `approval_requirement`.
+- [ ] **Offline.** An `offline` block is present only if the user asked for one; they classified each
+      tool themselves; and the readback says unmatched and unreadable rules refuse at the site.
 - [ ] **Examples.** Nothing carried over from an example file that this user did not ask for.
 
 Provenance catches invention; completeness catches silent omission. Faithfulness runs both ways:

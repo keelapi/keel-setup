@@ -11,8 +11,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_RELEASE_VERSION = "2026-12-16.1"
-PRODUCT_SOURCE_SHA256 = "3dd65e587dc69a4758a7cfc5232daa0537eb63a90de0c593435aaa55f77c65b0"
+PUBLIC_RELEASE_VERSION = "2026-12-22.1"
+PRODUCT_SOURCE_SHA256 = "17b06f52f058b3537129a013e2c3df7ddea6fec4d77802309b6e6ede03470837"
 PUBLICATION_LAYER_FILES = [
     ".github/workflows/ci.yml",
     ".gitignore",
@@ -25,6 +25,9 @@ PUBLICATION_LAYER_FILES = [
 EXPECTED_FILES = {
     'keel-setup/reference/integration_profiles.v1.json',
     'keel-setup/reference/voice-gateway.md',
+    'keel-setup/reference/managed-mcp.md',
+    'keel-setup/reference/offline-enforcement.md',
+    'keel-setup/tests/test_reference_guides.py',
     'keel-setup/scripts/prepare_voice.py',
     'keel-setup/tests/test_prepare_voice.py',
 

@@ -8,6 +8,9 @@ author a friendly policy without taking authority from that human.
 
 - [`keel-setup`](keel-setup/SKILL.md) inventories execution paths, prepares state-D integration, and
   verifies one intended allow and one intended deny through `POST /v1/execute`.
+  It also has preparation guides for [managed MCP tools](keel-setup/reference/managed-mcp.md), live
+  voice, and [sites that go offline](keel-setup/reference/offline-enforcement.md). Offline
+  enforcement is by invitation and off by default.
 - [`keel-policy`](keel-policy/SKILL.md) translates human intent into Keel's canonical policy document
   and reports where the requested rule is unsupported or unenforceable.
 

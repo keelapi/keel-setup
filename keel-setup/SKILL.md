@@ -33,13 +33,19 @@ dispatch through `POST /v1/execute`. Action Mapping and state F are not implemen
 ## Choose the workflow first
 
 Establish what the customer wants to govern: AI model spending, consequential business tools,
-or live voice. Reuse an explicit choice already present in the request. When it is absent, ask one
+live voice, or an agent at a site that goes offline. Reuse an explicit choice already present in the request. When it is absent, ask one
 short choice before selecting a setup path. Do not infer the customer's policy or legal choices.
 
 - **AI model spending:** use the existing deterministic state-D flow below.
 - **Business tools:** inspect the concrete action and the managed MCP `:call` execution boundary;
   use the policy skill to prepare restrictions and disclose unsupported or unverified actions.
   A text-model proof does not qualify a business effect.
+  When the agent reaches those tools over MCP, follow
+  [the managed MCP preparation guide](reference/managed-mcp.md).
+- **A site that loses its connection:** follow
+  [the offline enforcement preparation guide](reference/offline-enforcement.md). It is by invitation
+  and off by default, so establish availability before preparing anything. This path produces
+  **preparation only**: it enrols no enforcer and issues no lease.
 - **Live voice:** follow [the voice preparation contract](reference/voice-gateway.md), read
   `reference/integration_profiles.v1.json`, and use `scripts/prepare_voice.py` from the verified
   immutable bundle. Skip the text-only Fast First Run orchestrator. Prepare consent, customer
