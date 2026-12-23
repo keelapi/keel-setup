@@ -43,6 +43,23 @@ class SchemaSubsetValidatorTest(unittest.TestCase):
         for window in ("second", "per_second", "hour", "rolling_hour", "yearly"):
             self.assertTrue(schema_validation.validate({"window": window, "cap_micros": 100}, schema), window)
 
+    def test_offline_block_matches_what_keel_accepts(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        schema = json.loads((root / "keel-policy/reference/policy-document.schema.json").read_text())
+        tool = {"tool": "ticket.create", "connector": "custom_mcp", "classification": "non_financial"}
+
+        def errors(offline):
+            return schema_validation.validate({"name": "Site", "rules": [], "offline": offline}, schema)
+
+        self.assertEqual(schema_validation.validate({"name": "Site", "rules": []}, schema), [])
+        for accepted in (None, {"tools": []}, {"tools": [tool]},
+                         {"tools": [{"tool": "read status", "connector": "custom_mcp"}]}):
+            self.assertEqual(errors(accepted), [], accepted)
+        for refused in ({}, [], {"tools": [tool, tool]}, {"tools": [{"tool": "x"}]}, {"tools": [{**tool, "tool": " x"}]},
+                        {"tools": [{**tool, "connector": ""}]}, {"tools": [{**tool, "limit": 1}]},
+                        {"tools": [], "enabled": True}, {"tools": [{**tool, "tool": "x" * 256}]}):
+            self.assertTrue(errors(refused), refused)
+
     def test_money_limit_params_match_what_keel_accepts(self):
         root = pathlib.Path(__file__).resolve().parents[2]
         policy_schema = json.loads((root / "keel-policy/reference/policy-document.schema.json").read_text())
