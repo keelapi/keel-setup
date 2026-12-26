@@ -116,6 +116,53 @@
         ]
       },
       "action": "allow"
+    },
+    {
+      "if": {
+        "all": [
+          {
+            "field": "context._keel.action_envelope.connector.identity.value",
+            "op": "eq",
+            "value": "stripe"
+          },
+          {
+            "field": "context._keel.action_envelope.connector.tool_name.value",
+            "op": "in",
+            "value": [
+              "create_refund",
+              "refund_payment"
+            ]
+          },
+          {
+            "any": [
+              {
+                "field": "context._keel.action_envelope.financial.amount_usd_micros.state",
+                "op": "in",
+                "value": [
+                  "absent",
+                  "unknown",
+                  "not_applicable"
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "field": "context._keel.action_envelope.financial.amount_usd_micros.state",
+                    "op": "eq",
+                    "value": "present"
+                  },
+                  {
+                    "field": "context._keel.action_envelope.financial.amount_usd_micros.value",
+                    "op": "gt",
+                    "value": 100000000
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "action": "allow"
     }
   ]
 }
