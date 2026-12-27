@@ -14,7 +14,11 @@ copy or guess them.
 
 The two amount-based refund examples pair every fallible `amount_usd_micros.value` comparison with
 `amount_usd_micros.state == "present"` and route unavailable amounts to review. A non-USD or
-unpriced refund therefore cannot miss both amount rules and fall through to the policy default.
+unpriced refund therefore cannot miss both amount rules and be denied without anyone being asked.
+
+Every example ends with an `allow` for exactly what its approval rules match. An approval rule grants
+nothing: Keel denies an action that no `allow` matches, and then no approval is requested. The
+`allow` does not skip the approval.
 
 **Every restriction in every example here was explicitly requested by the user in that
 scenario.** The thresholds, denies, approver roles and timeouts are that user's policy

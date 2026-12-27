@@ -57,14 +57,16 @@ delete it from the artifact.
 
 **Never make the user remove something they did not ask you to add.**
 
-### The counterweight: restraint must not create a fail-open
+### The counterweight: restraint must not drop a requested control
 
-Unmatched actions are allowed, so a dropped rule is dangerous in a way an absent rule is not.
+Online, an action needs a matching `allow`. Without one Keel denies it (see *The unmatched-action
+fallback*). A dropped restriction is still dangerous: whatever `allow` covers the action then
+applies without it.
 
 - Omitting a rule the user **never requested** is correct. Nothing they asked for is missing.
 - Omitting a rule the user **explicitly requested** is a defect, and usually the exact inverse
-  of what they wanted. Drop the approval they asked for above $100 and over-$100 actions are now
-  allowed outright.
+  of what they wanted. Drop the approval they asked for above $100 and a broader `allow` lets
+  over-$100 actions through outright; with no such `allow`, Keel denies them and nobody is asked.
 
 So when the user asks for a control and then does not supply a value that encoding it requires
 (`timeout_seconds` on the approval, `window` on the cap), you have three legitimate moves:
@@ -204,9 +206,11 @@ For `basic`, the document must satisfy the full schema **and** every restriction
 - when the schema's `require_attestation` property is present, its `attestor` must be exactly
   `project_owner`. Its required `timeout_seconds` is still a user decision under invariant 3.
 
-Never emit an explicit `allow` rule for `basic`. It is terminal at this authoring level and can
-shadow later denies. This does not change the unmatched-action fallback: actions matching no
-terminal rule are still allowed by the engine default.
+Never emit an explicit `allow` rule for `basic`. Keel refuses to save one at this authoring level.
+So a `basic` policy can only restrict what something else already allows: Keel's platform baseline
+(text generation in a standalone project) or an `allow` in another active policy of the project. An
+action that nothing allows stays denied, also when a `basic` rule asks for its approval. Say so in
+the handoff.
 
 ## Facts you may not supply
 
@@ -379,6 +383,8 @@ With validated v2 context, handle the tested summarizer journey in this order:
    with the human.
 6. Draft canonical `PolicyDocument` only after those decisions and scope are resolved. Use
    `deny_if_model_not_in` for the chosen model set with the intended scope; no terminal allow.
+   That rule restricts and grants nothing: the chosen models run only where the platform baseline
+   or another `allow` already covers the call. Say which one does, or that it is not established.
    Provider identity is separate from model ID: preserve the chosen pairs in the encoding,
    including provider restrictions where needed. Do not broaden a request about one call into
    a restriction on unrelated operations. Basic has no trusted operation selector: if mixed
@@ -664,22 +670,37 @@ behaviour:
   the control; they asked for it. It is **unresolved, not unwanted.** **(state 2 — resolve it or
   flag it)**
 
-Treating state 2 as state 4 is a fail-open: the requested control vanishes and the actions it
-was meant to catch are allowed by default.
+Treating state 2 as state 4 drops a requested control: any `allow` that covers the actions it was
+meant to catch now applies without it.
 
 ### The unmatched-action fallback
 
-Rules evaluate in order and the first terminal match wins. **If nothing matches, the action is
-allowed.** That is Keel's engine default, and it holds whether or not your document mentions it.
+**Online, an action that no `allow` rule matches is denied**
+(`policy.explicit_authorization_required`). That is Keel's default, and it holds whether or not
+your document mentions it.
 
-If the user tells you what should happen to unmatched actions, write it as a rule. If they don't
-raise it, or say they have no preference, **do not manufacture a catch-all.** Disclose instead:
+- **Only `allow` grants.** Approval rules, caps, limits and model lists restrict what an `allow`
+  already covers. An action whose only match is `require_human_review` is denied, and no approval
+  is requested.
+- **An approval needs an `allow` with it.** When the user asks for "allowed after approval", write
+  the `require_human_review` rule and an `allow` that matches the same actions. That `allow` is part
+  of the control they asked for, not an addition; make it no wider than the approval rule. It does
+  not skip the approval.
+- **The platform baseline is the one exception.** In a standalone project (no organization) that has
+  it switched on, Keel itself allows plain text generation on OpenAI, Anthropic, Google, xAI and
+  Meta models. Nothing else, and never in an organization's project. Your rules still restrict it.
+- **Another active policy can hold the `allow`.** You cannot see it unless the user shows you. Do not
+  assume one exists.
 
-> Unmatched actions: no fallback rule was requested, so Keel's engine default stands — actions
-> matching no terminal rule are allowed.
+If the user tells you what should be allowed, write it as a rule. If they don't raise it, or say
+they have no preference, **do not manufacture a catch-all `allow`.** Disclose instead:
 
-Omitting the catch-all is not secretly choosing allow. It is declining to change the default,
-stated plainly. Writing one would be a choice, and the choice would be yours.
+> Unmatched actions: this policy has no rule for them, so Keel's default stands — an action that no
+> `allow` rule matches is denied, except text generation covered by Keel's platform baseline.
+
+If the user expects actions to work and nothing in the draft allows them, say that plainly before
+they turn it on. Omitting the catch-all is declining to change the default. Writing one would be a
+choice, and the choice would be yours.
 
 Do not substitute `preview` or `deny` as a "safe" catch-all either. Both author a decision the
 user did not make, and an unscoped `deny` catch-all is precisely what broke every other agent in
@@ -722,9 +743,11 @@ parameterized ones such as `deny_if_cost_exceeds`, `deny_if_rate_exceeds`,
 `constrain_permit_lifetime`, `require_budget_envelope`. The schema enumerates all of them with
 their required `params`.
 
-**Order matters, and the default is allow.** The first terminal match wins. Put denials *before*
-allows — a broad allow placed first shadows every deny beneath it. Anything the user wants
-blocked needs an explicit deny.
+**The default is deny, and only `allow` grants.** For an online Permit, Keel applies every matching
+restriction, so an `allow` does not skip a later deny, approval or limit. Still put denials *before*
+allows: some checks stop at the first terminal match, where a broad allow placed first shadows
+every deny beneath it. Something the user wants blocked for good needs an explicit deny, because
+another rule or policy may allow it.
 
 **Money is integer micros, never dollars.** `$100` is `100000000` (100 × 1,000,000). Fields
 ending in `_usd_micros` are integers. Writing `100` there means one hundredth of a cent. The one
@@ -779,8 +802,8 @@ A policy document may carry one optional `offline` block beside `rules`:
 
 The enforcer reads the same active policies, with these differences. Put them in the readback:
 
-- **No matching rule means refused.** Online, an unmatched action is allowed. Offline it is refused,
-  so each tool that should work needs an explicit `allow` (see below for who writes it).
+- **No matching rule means refused.** That is so online too, but the site has no platform baseline:
+  each tool that should work needs an explicit `allow` (see below for who writes it).
 - **A deny wins in any order,** and an approval requirement or `require_human_review` refuses the
   call until the link is back.
 - **Few conditions are readable at the site.** Of the published fields, only `action.name`, `model`,
@@ -921,6 +944,9 @@ Work this before showing anyone a draft.
 - [ ] **Money.** Integer micros everywhere, except a money limit's `limits` (integer minor units
       per currency).
 - [ ] **Order.** Rule order actually produces the behaviour your readback describes.
+- [ ] **Grant.** Every action the user expects to work, at once or after approval, matches an
+      `allow` in the draft, or the handoff says what else allows it. Nothing reads as though an
+      unmatched action were allowed.
 - [ ] **Fields.** Only fields allowed by the selected profile, and none used as a proxy for
       something it does not mean. Any rule keyed on an envelope field marked ⚠ is deliberate,
       and the handoff says the classification underneath it may move.
@@ -1151,15 +1177,15 @@ the field path, and the envelope fields are all shaped `<thing>.value`, so
 `connector.tool_name.value` all render as "Value is yes". Your readback is what the reviewer
 will actually understand the policy from.
 
-**Order the readback in evaluation order** — rule 1, then rule 2, then rule 3 — because the
-first terminal match wins. Do not group denies first: that reads as a ranking of severity and
-misrepresents what the engine does.
+**Order the readback in evaluation order** — rule 1, then rule 2, then rule 3. Do not group denies
+first: that reads as a ranking of severity and misrepresents what the engine does.
 
 **Then state what the policy deliberately does not do.** A short negative-space section covering
 the consequential absences:
 
 > This policy does not: cap spend per day or per month; restrict any agent other than
-> `<principal>`; or change what happens to actions no rule matches — those remain allowed.
+> `<principal>`; or allow actions that no `allow` rule matches — Keel denies those, except text
+> generation covered by its platform baseline.
 
 Keep it to the few absences that matter. It is a disclosure, not a menu: a long list of every
 protection you could have added becomes a checklist the user rubber-stamps, and you are back to
@@ -1309,8 +1335,9 @@ security concern still uses a private security channel, not this address.
 refunds up to $100, requires project-owner review above $100 or when the USD amount is unavailable,
 and never allows customer deletion. `examples/stripe-refund-approval-enterprise.json` expresses
 the same user decisions with an Enterprise-only `admin` organization-role approval requirement.
-Note the rule order — the deny and unavailable-state guard come before the amount branches — and
-that `$100` appears as `100000000`.
+Note the rule order — the deny and unavailable-state guard come before the amount branches — that
+the last rule allows what the two approval rules match, without which Keel would deny those refunds
+instead of asking, and that `$100` appears as `100000000`.
 `examples/stripe-refund-owner-okta-level.json` sends every Stripe refund to the project owner,
 who must sign in through Okta at level `phrh` to approve. Its identity source id and issuer are
 placeholders for the user's own.

@@ -36,6 +36,26 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "all": [
+          {
+            "field": "context._keel.action_envelope.connector.identity.value",
+            "op": "eq",
+            "value": "stripe"
+          },
+          {
+            "field": "context._keel.action_envelope.connector.tool_name.value",
+            "op": "in",
+            "value": [
+              "create_refund",
+              "refund_payment"
+            ]
+          }
+        ]
+      },
+      "action": "allow"
     }
   ]
 }
