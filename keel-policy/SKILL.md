@@ -682,21 +682,32 @@ your document mentions it.
 - **Only `allow` grants.** Approval rules, caps, limits and model lists restrict what an `allow`
   already covers. An action whose only match is `require_human_review` is denied, and no approval
   is requested.
-- **An approval needs an `allow` with it.** When the user asks for "allowed after approval", write
-  the `require_human_review` rule and an `allow` that matches the same actions. That `allow` is part
-  of the control they asked for, not an addition; make it no wider than the approval rule. It does
-  not skip the approval.
+- **An approval needs something that grants the action.** When the user asks for "allowed after
+  approval":
+  - **`full`:** write the `require_human_review` rule and an `allow` that matches the same actions,
+    unless the user showed you an active `allow` that will still cover them. That `allow` is part of
+    the control they asked for, not an addition; make it no wider than the approval rule. It does
+    not skip the approval.
+  - **`basic`:** write the `require_human_review` rule alone, never an `allow`. Name in the handoff
+    what already grants the action: the platform baseline, or an active `allow` the user showed you.
+    If nothing grants it, say the action stays denied and nobody is asked. If you cannot tell, say
+    that instead, and that the approval rule alone will not make it work.
 - **The platform baseline is the one exception.** In a standalone project (no organization) that has
   it switched on, Keel itself allows plain text generation on OpenAI, Anthropic, Google, xAI and
   Meta models. Nothing else, and never in an organization's project. Your rules still restrict it.
 - **Another active policy can hold the `allow`.** You cannot see it unless the user shows you. Do not
-  assume one exists.
+  assume one exists, and do not call an action blocked only because this draft has no rule for it.
+- **An organization's `allow` counts only while the project has no active policy of its own.** Turning
+  on this draft ends that grant for the project; the organization's restrictions still apply. If the
+  project relies on one, say so before they turn the draft on.
 
-If the user tells you what should be allowed, write it as a rule. If they don't raise it, or say
-they have no preference, **do not manufacture a catch-all `allow`.** Disclose instead:
+If the user tells you what should be allowed, write it as a rule when the profile accepts `allow`; at
+`basic`, say that Keel will not save one. If they don't raise it, or say they have no preference,
+**do not manufacture a catch-all `allow`.** Disclose instead:
 
-> Unmatched actions: this policy has no rule for them, so Keel's default stands — an action that no
-> `allow` rule matches is denied, except text generation covered by Keel's platform baseline.
+> Unmatched actions: this policy has no rule for them, so it neither allows nor blocks them. Keel
+> denies such an action unless another active policy of this project allows it, or it is text
+> generation covered by Keel's platform baseline.
 
 If the user expects actions to work and nothing in the draft allows them, say that plainly before
 they turn it on. Omitting the catch-all is declining to change the default. Writing one would be a
@@ -945,8 +956,9 @@ Work this before showing anyone a draft.
       per currency).
 - [ ] **Order.** Rule order actually produces the behaviour your readback describes.
 - [ ] **Grant.** Every action the user expects to work, at once or after approval, matches an
-      `allow` in the draft, or the handoff says what else allows it. Nothing reads as though an
-      unmatched action were allowed.
+      `allow` in the draft, or the handoff says what else allows it, or that this is not
+      established. Nothing reads as though an unmatched action were allowed, or as though this
+      draft alone blocked it.
 - [ ] **Fields.** Only fields allowed by the selected profile, and none used as a proxy for
       something it does not mean. Any rule keyed on an envelope field marked ⚠ is deliberate,
       and the handoff says the classification underneath it may move.
@@ -1184,8 +1196,8 @@ first: that reads as a ranking of severity and misrepresents what the engine doe
 the consequential absences:
 
 > This policy does not: cap spend per day or per month; restrict any agent other than
-> `<principal>`; or allow actions that no `allow` rule matches — Keel denies those, except text
-> generation covered by its platform baseline.
+> `<principal>`; or allow actions it has no `allow` rule for. Keel denies those unless another active
+> policy of this project allows them, or they are text generation covered by its platform baseline.
 
 Keep it to the few absences that matter. It is a disclosure, not a menu: a long list of every
 protection you could have added becomes a checklist the user rubber-stamps, and you are back to
