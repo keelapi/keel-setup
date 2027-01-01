@@ -518,6 +518,59 @@ class ProtocolDoubleTest(unittest.TestCase):
             self.assertEqual(verify_execute._read_hidden_runtime_key(), sentinel)
         prompt.assert_called_once_with("Keel Runtime key: ", stream=sys.stderr)
 
+    def test_interactive_key_accepts_what_the_setup_page_copies(self):
+        # The prompt reads one line, so the project ID on the second line never arrives.
+        for pasted in ("keel_sk_live_unit", "KEEL_API_KEY=keel_sk_live_unit", " KEEL_API_KEY=keel_sk_live_unit "):
+            with (
+                self.subTest(pasted=pasted),
+                mock.patch.object(sys, "stdin", _InteractiveInput()),
+                mock.patch.object(verify_execute.getpass, "getpass", return_value=pasted),
+            ):
+                self.assertEqual(verify_execute._read_hidden_runtime_key(), "keel_sk_live_unit")
+
+    def _hidden_run(self, *responses):
+        with server(list(responses)) as base_url:
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                mock.patch.object(verify_execute, "_verify_pinned_release"),
+                mock.patch("builtins.input", return_value=base_url),
+                mock.patch.object(verify_execute, "_read_hidden_runtime_key", return_value="unit-test-key"),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                code = verify_execute.main(["--base-url", base_url, "--hidden-input", "--bundle-sha", "a" * 40])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_each_provider_gets_its_own_request_shape(self):
+        allow = {"status": "completed", "governance": {"decision": "allow"}}
+        deny = {"status": "denied", "governance": {"decision": "deny"}, "error": {"stage": "permit"}}
+        for provider, field in (("openai", "messages"), ("anthropic", "messages"), ("google", "contents"), ("xai", "messages")):
+            profile = {**verification_profile(), "provider": provider}
+            with self.subTest(provider=provider):
+                code, _, _ = self._hidden_run((200, profile), (200, allow), (403, deny), (200, profile))
+                self.assertEqual(code, 0)
+                bodies = [item["body"] for item in _Handler.requests if item["path"] == "/v1/execute"]
+                self.assertEqual([list(body["input"]) for body in bodies], [[field], [field]])
+
+    def test_missing_ai_key_is_named_and_the_block_still_counts(self):
+        profile = verification_profile()
+        no_key = {
+            "status": "failed",
+            "governance": {"decision": "allow"},
+            "error": {"stage": "dispatch", "code": "provider_key_not_configured"},
+        }
+        deny = {"status": "denied", "governance": {"decision": "deny"}, "error": {"stage": "permit"}}
+        code, out, err = self._hidden_run((200, profile), (403, no_key), (403, deny), (200, profile))
+        self.assertEqual(code, 1)
+        self.assertIn("Allowed request: FAIL", out)
+        self.assertIn("Blocked request: PASS", out)
+        self.assertIn("this project has no AI key", err)
+
+    def test_rules_not_on_yet_says_what_to_do(self):
+        code, _, err = self._hidden_run((409, {"error": {"code": "verification_profile_unavailable"}}))
+        self.assertEqual(code, 1)
+        self.assertIn("finish step 2", err)
+
     def test_interactive_key_refuses_getpass_warning_before_visible_fallback(self):
         def warn_then_fallback(*args, **kwargs):
             warnings.warn("visible fallback", verify_execute.getpass.GetPassWarning)

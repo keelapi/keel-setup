@@ -36,7 +36,7 @@ class ExecuteRequestContractTest(unittest.TestCase):
     def test_missing_required_input_is_refused(self):
         source = check_execute_contract.HELPER.read_text(encoding="utf-8")
         mutated = source.replace(
-            '            "input": {"messages": [{"role": "user", "content": "Reply with OK."}]},\n',
+            '            "input": provider_input,\n',
             "",
             1,
         )

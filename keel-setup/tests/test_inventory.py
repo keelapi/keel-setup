@@ -509,83 +509,99 @@ class FastFirstRunTest(unittest.TestCase):
         self.assertIn("`fast_first_run.py` owns fresh state initialization", before_deterministic)
         self.assertIn("Do not separately run or inspect\n`scripts/check_release_bundle.py`", before_deterministic)
 
+    def test_package_json_entry_is_not_a_second_path_once_its_call_is_found(self):
+        manifest = '{"dependencies": {"openai": "^4.0.0"}}\n'
+        route = (
+            'import OpenAI from "openai";\nconst openai = new OpenAI();\n'
+            'export async function POST() {\n'
+            '  return openai.chat.completions.create({ model: "gpt-4o-mini", messages: [] });\n}\n'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "package.json").write_text(manifest, encoding="utf-8")
+            # On its own the entry stays an unresolved signal.
+            self.assertNotEqual(inventory.fast_inspect(root)["decision"], "single_narrow_seam")
+            (root / "route.ts").write_text(route, encoding="utf-8")
+            result = inventory.fast_inspect(root)
+            self.assertEqual(result["decision"], "single_narrow_seam")
+            self.assertEqual(result["selected_seam"]["path"], "route.ts")
+            # Another file that uses the SDK is still a possible bypass.
+            (root / "worker.ts").write_text('import OpenAI from "openai";\n', encoding="utf-8")
+            self.assertEqual(inventory.fast_inspect(root)["decision"], "ambiguous_adjacent_bypass")
+
     def test_first_human_gate_is_a_canonical_verbatim_template(self):
         text = SKILL.read_text(encoding="utf-8")
         gate = text[text.index("## First human gate") : text.index("### Client-key custody")]
-        canonical = """I prepared the OpenAI call in `PATH` for Keel. Nothing is using Keel yet.
+        canonical = """I prepared the OpenAI call in `PATH` for Keel. Look over that change before you keep it: once it runs,
+the app needs its Keel key to make this call. Nothing is using Keel yet.
 
-**Step 1 of 3 — Connect OpenAI**
+Open [Set up Keel](https://dashboard.keelapi.com/dashboard/onboarding?provider=openai). It has three
+steps on one page.
 
-Open [Set up Keel](https://dashboard.keelapi.com/dashboard/onboarding?provider=openai).
+**1. Connect your AI.** Paste your OpenAI API key on that page, never here, and click **Connect**.
 
-Under **Connect your AI provider**, choose **OpenAI** and click **Connect a provider**.
+**2. Choose what it can do.** Allow the model this app uses, check the limits, and click **Turn on**.
 
-On **Connectors**, click **Add connector**, select **OpenAI**, and click **Next**.
+**3. Add Keel to your app.** Open Terminal, in any folder, and run this check first. It waits for your
+key:
 
-Enter a **Display name** and your **API key secret**, click **Review**, then **Save connector**.
+```text
+BUNDLE="$(mktemp -d)/keel-setup"
+git clone -q https://github.com/keelapi/keel-setup.git "$BUNDLE" &&
+git -C "$BUNDLE" checkout -q --detach 40_HEX_SHA &&
+python3 -I "$BUNDLE/keel-setup/scripts/verify_execute.py" --hidden-input --bundle-sha 40_HEX_SHA
+```
 
-Click **Test connection**.
+Back on the page, click **Create key**, then **Copy**. Paste into Terminal and press Enter.
+It will not appear on screen or in shell history. Keel shows the key once, so also save it with your
+app's other secrets. Do not paste the key into Codex, Claude, Cursor, or another chat.
 
-Do not paste your OpenAI API key here.
-
-Reply `done` when **Connection test result** shows **healthy** and **Live test** shows **Yes**.
+When you see **Allowed request: PASS** and **Blocked request: PASS**, paste the check's output here. It
+does not contain your key. If the page says **Waiting for approval**, reply `waiting for approval`: a
+second person has to approve your rules before the check can pass.
 
 This is local preparation for one call. No live Keel request or check of other application paths has
 happened yet."""
 
         self.assertIn("Render it verbatim", gate)
         self.assertIn("substituting only", gate)
-        self.assertIn("add no preamble", gate)
+        self.assertIn("Add no preamble", gate)
         self.assertIn(canonical, gate)
         self.assertIn("ordinary Markdown paragraphs", gate)
-        self.assertIn("Do not\nwrap it in a blockquote or code fence", gate)
+        self.assertIn("Do not wrap the block in a\nblockquote or another fence", gate)
         self.assertIn("forced line-break backslashes", gate)
         self.assertIn("HTML space entities", gate)
         self.assertNotIn("> I prepared", gate)
         self.assertNotIn("> **Step", gate)
         self.assertNotIn("&#x20;", gate)
 
-    def test_guided_handoff_uses_current_dashboard_terms_one_phase_at_a_time(self):
+    def test_guided_handoff_is_one_message_in_the_page_s_own_words(self):
         text = SKILL.read_text(encoding="utf-8")
         gate = text[text.index("## First human gate") : text.index("### Client-key custody")]
-
+        steps = [gate.index(step) for step in (
+            "**1. Connect your AI.**", "**2. Choose what it can do.**", "**3. Add Keel to your app.**",
+        )]
+        self.assertEqual(steps, sorted(steps))
+        # The check waits for the key, so it has to be running before the key is copied.
+        self.assertLess(gate.index("--hidden-input --bundle-sha 40_HEX_SHA"), gate.index("click **Create key**"))
         for required in (
-            "**Step 1 of 3 — Connect OpenAI**",
-            "**Add connector**, select **OpenAI**, and click **Next**",
-            "**Display name**",
-            "**API key secret**",
-            "**Connection test result** shows **healthy**",
-            "**Live test** shows **Yes**",
-            "**Step 2 of 3 — Turn on your first Keel policy**",
-            "Under **Review your first policy**",
-            "**Production Governance** summary",
-            "**Apply Production Governance**",
-            "**Review and turn it on**",
-            "status says **Active**",
-            "reply `done`",
-            "**Step 3 of 3 — Create your Keel Runtime key**",
-            "**Runtime key** selected",
-            "Do not paste the key into Codex, Claude, Cursor, or another chat",
-            "--hidden-input --bundle-sha 40_HEX_SHA",
-            "**Allowed request: PASS** and **Blocked request: PASS**",
-            "It does not install the key into your app",
+            "Only the human connects a provider, turns on rules, creates a key, or approves a change",
+            "never choose or recommend raising a limit",
+            "both lines that **Copy** gives",
+            "`KEEL_API_KEY`, the name Keel's SDKs read",
+            "as `KEEL_PROJECT_ID`",
+            "It does not install the key\ninto your app",
+            "`anthropic`, `google`, or `xai`",
+            "I found no AI call in this folder",
         ):
             self.assertIn(required, gate)
-
-        first = gate.index("**Step 1 of 3")
-        second = gate.index("**Step 2 of 3")
-        third = gate.index("**Step 3 of 3")
-        self.assertLess(first, second)
-        self.assertLess(second, third)
-        self.assertIn("After the human replies `done`", gate[first:second])
-        self.assertIn("Then show only this block", gate[second:third])
-        self.assertNotIn("Quickstart or template", gate)
-        self.assertNotIn("client-scoped key", gate)
-        self.assertNotIn("Your allowed/denied pair", gate)
-        self.assertNotIn("--allow-model", gate)
-        self.assertNotIn("--deny-model", gate)
-        self.assertNotIn("paste the three copied lines", gate)
-        self.assertIn("applies only to the currently supported OpenAI", gate)
+        # Labels of pages that no longer exist.
+        for removed in (
+            "Step 1 of 3", "Connect a provider", "Add connector", "Review your first policy", "daily limit**",
+            "Save as draft", "Policy is on", "Sent for approval", "Apply Production Governance", "Review and turn it on",
+            "Quickstart or template", "client-scoped key", "--allow-model", "--deny-model",
+        ):
+            self.assertNotIn(removed, gate)
 
     def test_dirty_checkout_requires_explicit_choice_before_fallback(self):
         text = SKILL.read_text(encoding="utf-8")

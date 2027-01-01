@@ -166,7 +166,7 @@
     },
     "context._keel.action_envelope.financial.moves_customer_value.state": {
       "decision": "PUBLIC",
-      "rationale": "Availability state prevents an unknown value-movement classification from silently missing a rule."
+      "rationale": "Availability state lets a rule tell an unknown value-movement classification from a known one."
     },
     "context._keel.action_envelope.financial.moves_customer_value.value": {
       "decision": "PUBLIC",

@@ -56,6 +56,7 @@ _ERROR_STAGES = frozenset({"permit", "dispatch"})
 _SECRET_ARGUMENT_WORDS = frozenset({"key", "token", "secret", "credential", "password"})
 _DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
 _MODEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+_PROFILE_PROVIDERS = frozenset({"openai", "anthropic", "google", "xai"})
 _PROFILE_FIELDS = frozenset(
     {
         "schema_version",
@@ -296,6 +297,9 @@ def _read_hidden_runtime_key() -> str:
         raise RuntimeError("terminal echo could not be disabled") from exc
     except (EOFError, OSError) as exc:
         raise RuntimeError("Runtime key could not be read securely from this terminal") from exc
+    # Set up Keel copies "KEEL_API_KEY=..." with the project ID on a second line. The prompt
+    # reads the first line, and restoring the terminal discards the rest.
+    key = key.strip().removeprefix("KEEL_API_KEY=")
     if not key:
         raise RuntimeError("Runtime key was not entered")
     return key
@@ -321,7 +325,7 @@ def _parse_verification_profile(raw: bytes) -> dict[str, Any]:
         raise VerificationProfileError("verification profile response was malformed") from exc
     if not isinstance(profile, dict) or set(profile) != _PROFILE_FIELDS:
         raise VerificationProfileError("verification profile response had an unexpected shape")
-    if profile.get("schema_version") != 1 or profile.get("provider") != "openai":
+    if profile.get("schema_version") != 1 or profile.get("provider") not in _PROFILE_PROVIDERS:
         raise VerificationProfileError("verification profile response was unsupported")
 
     allowed_model = profile.get("allowed_model")
@@ -462,10 +466,36 @@ def _safe_error_code(value: Any) -> str | None:
     if not isinstance(value, str) or value not in {
         "unauthorized", "request_not_fresh", "nonce_reuse", "policy.rule_denied",
         "verification_profile_unavailable", "verification_profile_pending", "provider_refused",
+        "verification_profile_inactive", "verification_profile_archived", "verification_profile_ambiguous",
+        "verification_profile_authorization_required", "verification_profile_unsupported",
+        "provider_key_not_configured", "budget.rate_limit_throttled",
         "no_active_policy", "rate_limited", "unavailable", "invalid_request",
     }:
         return None
     return value
+
+
+# What a person can do about a result, in the words of the Set up Keel page.
+_NEXT_STEPS = {
+    "verification_profile_unavailable": "Your rules are not on yet. In Set up Keel, finish step 2, then run this again.",
+    "verification_profile_inactive": "Your rules are saved but off. Turn them on in Policies, then run this again.",
+    "verification_profile_archived": "Your rules were archived. In Set up Keel, finish step 2 again, then run this again.",
+    "verification_profile_pending": "Your rules are waiting for a second person to approve them. Run this again after that.",
+    "verification_profile_ambiguous": "More than one Production Governance policy is on. Keep one in Policies, then run this again.",
+    "verification_profile_authorization_required": "Your rules set limits, but nothing allows AI requests yet. In Set up Keel, check step 2.",
+    "verification_profile_unsupported": "Keel has no test for the models your rules allow. This says nothing about whether your rules work.",
+    "provider_key_not_configured": "Keel allowed the request, but this project has no AI key. In Set up Keel, finish step 1, then run this again.",
+    "budget.rate_limit_throttled": "Your request limit is used up for the moment. Wait a minute, then run this again.",
+    "unauthorized": "Keel did not accept this key. Check that you copied all of it, or create a new one in API Keys.",
+}
+
+
+def _is_code(text: str, code: str) -> bool:
+    return text == code or text.endswith(f": {code})")
+
+
+def _next_step(text: str) -> str | None:
+    return next((step for code, step in _NEXT_STEPS.items() if _is_code(text, code)), None)
 
 
 def execute_attempt(
@@ -480,11 +510,19 @@ def execute_attempt(
     # Freshness is intentionally created inside this function, immediately before this attempt.
     timestamp = str(int(time.time()))
     nonce = secrets.token_urlsafe(18)
+    # /v1/execute takes each provider's own request shape. Keel cannot price a Gemini
+    # request sent as messages, so a cost limit would refuse it.
+    prompt = "Reply with OK."
+    provider_input: dict[str, Any] = (
+        {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
+        if provider == "google"
+        else {"messages": [{"role": "user", "content": prompt}]}
+    )
     payload = json.dumps(
         {
             "provider": provider,
             "model": model,
-            "input": {"messages": [{"role": "user", "content": "Reply with OK."}]},
+            "input": provider_input,
         },
         separators=(",", ":"),
     ).encode("utf-8")
@@ -625,7 +663,8 @@ def main(argv: list[str] | None = None) -> int:
                     key=key,
                 )
             except VerificationProfileError as exc:
-                print(str(exc), file=sys.stderr)
+                print(_next_step(str(exc)) or "Keel could not choose a test for this project.", file=sys.stderr)
+                print(f"Technical details: {exc}", file=sys.stderr)
                 return 1
         else:
             if not (args.provider and args.allow_model and args.deny_model):
@@ -688,12 +727,19 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
         passed = [item["classification"] for item in results] == ["allowed_completed", "keel_denied"]
         if args.hidden_input:
-            if passed:
-                print("Allowed request: PASS")
-                print("Blocked request: PASS")
-            else:
-                print("Allowed request: FAIL")
-                print("Blocked request: FAIL")
+            for label, expected, item in zip(
+                ("Allowed", "Blocked"), ("allowed_completed", "keel_denied"), results
+            ):
+                print(f"{label} request: {'PASS' if item['classification'] == expected else 'FAIL'}")
+            # Print one of the fixed sentences in _NEXT_STEPS, chosen by comparing the
+            # error code. Nothing from the response itself is printed.
+            # The first result with a known code decides, as before.
+            shown = passed
+            for item in results:
+                for known_code, fixed_step in _NEXT_STEPS.items():
+                    if not shown and _is_code(item["error_code"] or "", known_code):
+                        print(fixed_step, file=sys.stderr)
+                        shown = True
         return 0 if passed else 1
     finally:
         # Python strings cannot be reliably zeroized. Drop our reference promptly and make no
