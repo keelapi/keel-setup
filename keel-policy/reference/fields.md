@@ -52,30 +52,34 @@ changes what they prove:
 - **On an MCP payment connector** Keel's semantic adapter reads these out of a schema-validated
   tool call and genuinely derives them.
 - **On the canonical Permit payment rail** they come from the caller's own `requested_amount`
-  and `requested_currency` attributes. `amount_usd_micros` is `requested_amount × 1,000,000`,
-  computed by Keel over two values the caller chose. Keel binds the result to the decision and
-  will not accept a different amount at dispatch, but it never checked the amount against
-  anything outside the request.
+  and `requested_currency` attributes. `requested_amount` is in the currency's smallest
+  unit: `1499` with `usd` is $14.99, which is `14990000` in `amount_usd_micros`. On x402 it is in
+  the token's atomic units, and USDC counts one for one as US dollars. Keel computes the result
+  over two values the caller chose. It binds the result to the decision and will not accept a
+  different amount at dispatch, but it never checked the amount against anything outside the
+  request.
 
 So a threshold on `amount_usd_micros` still fires on an agent that inflates the amount, and the
 bound value is the one that must be dispatched. What it is not is a floor: an agent that wants
-to stay under a cap can declare a small amount, or a non-USD currency that leaves the field
-unestablished entirely. **Always pair the threshold with the companion rule below** — that is
-what catches the side-step, and it matters more here than the threshold does.
+to stay under a cap can declare a small amount. Declaring another currency does not get it past a
+deny or approval threshold, because a restriction applies when Keel cannot read the amount; see
+*`amount_usd_micros` is populated only for USD and USDC* below.
 
 Say this in the handoff when you author a spend cap. A user who believes Keel measured the
 amount is relying on something Keel does not do on that rail.
 
-### `moves_customer_value`: usable, but never `eq true` alone
+### `moves_customer_value`: `eq true` also covers actions Keel could not classify
 
 `financial.moves_customer_value` is `keel_derived` on every surface and reads Keel's action
 registry directly. It is the only surface-independent way to ask *"does this move money?"*, and
 it is the right field for an absence guard.
 
-The one thing it cannot do is carry a deny on its own. An action Keel could not classify — a
-release of hold, a reversal, a credit note, a void — reports `.state` `unknown` with a null
-value, which is not `true`, so `deny when … eq true` passes it without firing. Gate on
-`.state` alongside the value, exactly as with a fallible amount.
+A deny on it reaches further than it reads. An action Keel could not classify — a release of
+hold, a reversal, a credit note, a void — reports `.state` `unknown` with a null value, and a
+restriction applies when Keel cannot read the value, so `deny when … eq true` denies it too. To
+restrict only the actions Keel did classify, add `.state` `eq` `present` to the same `all`, and
+tell the user the unclassified ones then pass that rule. An `allow` on the field never matches an
+unclassified action.
 
 It is also a classifier judgment rather than an extracted fact, so its meaning can be refined as
 classification improves. Pin what you depend on with a test.
@@ -105,16 +109,16 @@ at all on realtime/voice, so any rule keyed on it never matches there. Check a r
 in the Keel dashboard for the route the application actually uses before relying on a fact
 being present.
 
-### `amount_usd_micros` is populated only when the currency is USD
+### `amount_usd_micros` is populated only for USD and USDC
 
-Keel does not convert. A non-USD call leaves the amount unestablished, and a comparison against
-an unestablished value is inapplicable — it resolves false, so the rule **stays silent instead
-of denying**. A threshold written on `.value` alone therefore does nothing on exactly the
-requests it was written to catch, and nothing is observed failing.
+Keel does not convert. A payment in any other currency leaves the amount unestablished. An `allow`
+never matches an amount Keel could not establish. A rule that restricts **applies** to it, so a
+deny or approval threshold written on `.value` alone covers every such payment, whatever its size.
 
-Gate on `.state`, and pair the threshold with a companion rule covering the case Keel could not
-establish the amount. What should happen to an action Keel could not price is a user policy
-decision — see `../SKILL.md`, *Facts that can be unavailable*.
+To treat those payments differently, gate the threshold on `.state` `eq` `present` and write a
+companion rule for the other states. Never gate it without the companion: that lets them past.
+What should happen to an action Keel could not price is a user policy decision — see
+`../SKILL.md`, *Facts that can be unavailable*.
 
 ## The catalog
 

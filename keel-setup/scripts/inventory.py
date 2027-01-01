@@ -462,6 +462,17 @@ def fast_inspect(
     except ValueError:
         truncated = True
 
+    # A manifest that lists the SDK of a request site already found is that site's own
+    # dependency, not a second path. Without a request site it stays an unresolved signal.
+    providers_with_a_site = {item["provider"] for item in candidates if item["request_kind"] == "sdk_request"}
+    candidates = [
+        item for item in candidates
+        if not (
+            item["request_kind"] == "provider_sdk_signal"
+            and pathlib.PurePosixPath(item["path"]).name == "package.json"
+            and item["provider"] in providers_with_a_site
+        )
+    ]
     candidates = candidates[:max_candidates]
     sdk_candidates = [item for item in candidates if item["request_kind"] == "sdk_request"]
     selectable_candidates = [item for item in sdk_candidates if item["selectable"]]

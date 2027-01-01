@@ -230,8 +230,7 @@ targeted local `git diff` over `validation.changed_paths` in their own terminal,
 Keep source hunks and literal defaults out of model conversation, stdout reports, and logs; do not
 print or copy that source into the chat. Do not remove this independent narrow-diff review.
 Render the canonical First human gate block verbatim, substituting only the helper-established
-`PATH`, then wait. The deterministic helper's golden path is OpenAI-only; do not reuse its guided
-dashboard sequence for another provider. The helper result is source-inspected local preparation
+`PATH`, then wait. The deterministic helper's golden path is OpenAI-only. The helper result is source-inspected local preparation
 only; it is not runtime evidence.
 
 When the result is `dirty_checkout`, stop immediately. Do not inspect or integrate through the
@@ -272,7 +271,8 @@ allows it; never broaden the helper's claimed support from resemblance alone.
    base URL, streaming, or another structural condition requires bounded targeted inspection or a
    blocker. The scanner never treats one candidate from a truncated scan as safe to select.
 5. Prepare the smallest fail-closed `/v1/execute` adapter for that seam. Generate freshness at the last
-   responsible moment, send provider-native `input.messages`, map only the response fields the
+   responsible moment, send provider-native `input` (`messages` for
+   OpenAI, Anthropic, and Grok; `contents` for Gemini), map only the response fields the
    application already needs, and preserve unrelated behavior. Use a `KEEL_API_KEY` placeholder only.
    Preserve the selected seam's externally callable parameters and defaults unless the integration
    genuinely requires a contract change and the human explicitly approves it. In particular,
@@ -355,66 +355,28 @@ a one-request non-dispatch advisory dry run; it is not enforcement or reusable a
 
 ## First human gate
 
-For the deterministic OpenAI golden path, the dashboard handoff is a three-phase conversation. Show
-only the current phase, then wait. Do not combine all dashboard and credential work into one paragraph.
-Human replies establish only the stated dashboard observation as `human-asserted`; they are not runtime
+The whole dashboard handoff is one message, because Set up Keel is one page with three steps. Human
+replies establish only the stated dashboard observation as `human-asserted`; they are not runtime
 evidence and do not authorize the agent to perform a dashboard action.
 
 When narrow local preparation and focused checks are complete, stop with only the following block.
-Render it verbatim, substituting only the helper-established `PATH`; add no preamble, summary, report,
-or follow-up commentary. Render every guided-handoff block as ordinary Markdown paragraphs. Do not
-wrap it in a blockquote or code fence, add forced line-break backslashes, or emit HTML space entities.
+Render it verbatim, substituting only the helper-established `PATH` and `40_HEX_SHA`, the exact bundle
+SHA already established in this setup. Add no preamble, summary, report, or follow-up commentary.
+Render it as ordinary Markdown paragraphs with its one code fence. Do not wrap the block in a
+blockquote or another fence, add forced line-break backslashes, or emit HTML space entities.
 
-I prepared the OpenAI call in `PATH` for Keel. Nothing is using Keel yet.
+I prepared the OpenAI call in `PATH` for Keel. Look over that change before you keep it: once it runs,
+the app needs its Keel key to make this call. Nothing is using Keel yet.
 
-**Step 1 of 3 — Connect OpenAI**
+Open [Set up Keel](https://dashboard.keelapi.com/dashboard/onboarding?provider=openai). It has three
+steps on one page.
 
-Open [Set up Keel](https://dashboard.keelapi.com/dashboard/onboarding?provider=openai).
+**1. Connect your AI.** Paste your OpenAI API key on that page, never here, and click **Connect**.
 
-Under **Connect your AI provider**, choose **OpenAI** and click **Connect a provider**.
+**2. Choose what it can do.** Allow the model this app uses, check the limits, and click **Turn on**.
 
-On **Connectors**, click **Add connector**, select **OpenAI**, and click **Next**.
-
-Enter a **Display name** and your **API key secret**, click **Review**, then **Save connector**.
-
-Click **Test connection**.
-
-Do not paste your OpenAI API key here.
-
-Reply `done` when **Connection test result** shows **healthy** and **Live test** shows **Yes**.
-
-This is local preparation for one call. No live Keel request or check of other application paths has
-happened yet.
-
-After the human replies `done`, treat connector health only as human-asserted and show only this block:
-
-**Step 2 of 3 — Turn on your first Keel policy**
-
-Return to [Set up Keel](https://dashboard.keelapi.com/dashboard/onboarding?provider=openai).
-
-Under **Review your first policy**, read the **Production Governance** summary. Use **See policy
-details** if you want more information. Click **Apply Production Governance**. This saves an inactive
-policy; it does not turn it on.
-
-Click **Review and turn it on**.
-
-On **Policies**, switch **Production Governance** on and confirm **Turn on**.
-
-When its status says **Active**, reply `done`. Treat Active status only as human-asserted. Do not
-accept, request, or inspect a credential. Then show only this block:
-
-**Step 3 of 3 — Create your Keel Runtime key**
-
-Open **API Keys** in Keel and click **Create Key**.
-
-Enter a name such as `Local setup`, leave **Runtime key** selected, and click **Create Key**.
-
-When Keel shows the key, copy it; it appears only once.
-
-Do not paste the key into Codex, Claude, Cursor, or another chat. Open Terminal. You can run this from
-any folder. In a terminal you control, run the
-release-pinned verification commands below after replacing `40_HEX_SHA` with the exact bundle SHA
-already established in this setup:
+**3. Add Keel to your app.** Open Terminal, in any folder, and run this check first. It waits for your
+key:
 
 ```text
 BUNDLE="$(mktemp -d)/keel-setup"
@@ -423,19 +385,43 @@ git -C "$BUNDLE" checkout -q --detach 40_HEX_SHA &&
 python3 -I "$BUNDLE/keel-setup/scripts/verify_execute.py" --hidden-input --bundle-sha 40_HEX_SHA
 ```
 
-The command verifies the immutable Keel release before it asks for the key. At **Keel Runtime key:**,
-enter the copied value and press Enter. It will not appear on screen or in shell history. The verifier
-holds it only for that process, obtains the non-secret proof configuration for the key's project, and
-prints bounded non-secret results. It does not install the key into your app.
+Back on the page, click **Create key**, then **Copy**. Paste into Terminal and press Enter.
+It will not appear on screen or in shell history. Keel shows the key once, so also save it with your
+app's other secrets. Do not paste the key into Codex, Claude, Cursor, or another chat.
 
-When it shows **Allowed request: PASS** and **Blocked request: PASS**, paste only the two JSON result
-lines here; they contain classifications and safe correlation identifiers, not the Runtime key. If the
-terminal cannot hide the input, the verifier stops instead of accepting visible input.
+When you see **Allowed request: PASS** and **Blocked request: PASS**, paste the check's output here. It
+does not contain your key. If the page says **Waiting for approval**, reply `waiting for approval`: a
+second person has to approve your rules before the check can pass.
 
-This exact guided sequence applies only to the currently supported OpenAI first-proof surface. If a
-model-driven fallback prepares another provider, do not relabel it as this OpenAI flow or invent button
-names. State the locally prepared path and provider, explain that the current guided dashboard proof is
-OpenAI-specific, and request explicit direction for bounded provider-specific setup.
+This is local preparation for one call. No live Keel request or check of other application paths has
+happened yet.
+
+If the human replies `waiting for approval`, say that nothing has changed yet, and wait until they
+report that the rules are on. Their key still works then. If the page shows a message above the three
+steps, ask what it says before you go on.
+
+Only the human connects a provider, turns on rules, creates a key, or approves a change. Never do any
+of these for them, and never choose or recommend raising a limit. Treat what they report about the page
+only as human-asserted. Do not accept, request, or inspect a credential.
+
+The check verifies the immutable Keel release before it asks for the key. It accepts the key alone or
+both lines that **Copy** gives, holds the key only for that process, obtains the non-secret proof
+configuration for the key's project, and prints bounded non-secret results. It does not install the key
+into your app: that is `KEEL_API_KEY`, the name Keel's SDKs read. The JavaScript provider wrappers also
+need the project ID, as `KEEL_PROJECT_ID`. If the terminal cannot hide the input, the check stops
+instead of accepting visible input. When it fails, it says what to do next; relay that line.
+
+If a model-driven fallback prepared an Anthropic, Gemini, or Grok call, use the same block. Replace
+only the provider's name and the `provider=` value in the link: `anthropic`, `google`, or `xai`. The page
+and the check cover these four providers. For any other provider, state the locally prepared path and
+provider, say that the guided page does not cover it, and ask for explicit direction.
+
+When there is no AI call to connect (`no_obvious_seam`), stop with only this block:
+
+I found no AI call in this folder, so there is nothing to connect to Keel yet. Nothing has been changed.
+
+If your app is in another folder, open that one and paste the same setup text. If you have not built it
+yet, tell me what you want it to do. We can add its first AI call and then set up Keel.
 
 When discovery is ambiguous, stop without preparing a guessed path:
 
@@ -478,7 +464,7 @@ key-issuance credential, and that boundary is server-enforced rather than a nami
 
 ## Deterministic state-D verification
 
-Give the human the release-pinned three-command workflow in Step 3. The coding agent must not ask for,
+Give the human the release-pinned check in step 3 of the first human gate. The coding agent must not ask for,
 receive, or inspect the Runtime key and must not move it into its own environment. In hidden-input mode,
 the Runtime key authenticates a read-only `GET /v1/verification-profile`; the project derives only from
 that key, and no caller-supplied project, policy, provider, or model selector is accepted. The returned
@@ -501,7 +487,7 @@ release metadata and checksums reviewed by publication CI without importing or e
 verifier. The credential entrypoint and caller-supplied commit pin must themselves be trusted.
 It fetches the authoritative
 verification profile, generates an integer timestamp and a distinct nonce inside each request, sends
-`input.messages`, performs the allow and deny requests, then refetches the profile and requires the same
+provider-native `input`, performs the allow and deny requests, then refetches the profile and requires the same
 profile digest before reporting success. It prints only bounded classification fields. Exit `0` means
 `allowed_completed` followed by `keel_denied` against one stable profile; exit `1` means profile
 retrieval, profile stability, or the expected request pair failed; exit `2` means release verification,
@@ -759,7 +745,9 @@ verification.
 
 Ask which runtime or deployment environment actually runs the application — a managed platform, a
 container orchestrator, a serverless runtime, a CI system, a virtual machine, or a local process — and
-give installation instructions specific to that platform's own secret store. Do not fall back to
+give installation instructions specific to that platform's own secret store. Name the variable
+`KEEL_API_KEY`, which Keel's SDKs read; the JavaScript provider wrappers also need the project ID, as
+`KEEL_PROJECT_ID`. Do not fall back to
 `launchctl`, a `.env` file, a shell-profile edit, or a restart of the coding agent as the default
 answer. The human installs the credential; the agent never handles the value.
 
@@ -826,7 +814,7 @@ status, and every retry generates a fresh timestamp and a new nonce inside the a
 |---|---|---|
 | Verifier exits 2 before the hidden prompt | Release verification, TTY input, or terminal echo protection failed. | Report the bounded precondition error. Never request the key through an argument, pipe, prompt, or chat workaround. |
 | Verifier exits 2: `KEEL_API_KEY is not set` | The legacy environment-mode verifier process cannot see a key. | Ask the human to use the hidden-input workflow or configure the established application environment outside this conversation. Never ask for the value. |
-| Verifier exits 1 before `/v1/execute` with `verification_profile_*` | Keel could not derive one current authoritative pair from active Production Governance and the effective policy set. | Report the exact bounded profile code. Ask the human to inspect Production Governance when the code says inactive, archived, pending, or ambiguous. Do not supply a model pair manually. |
+| Verifier exits 1 before `/v1/execute` with `verification_profile_*` | Keel could not derive one current authoritative pair from active Production Governance and the effective policy set. | Relay the next step the check printed, and report the exact bounded profile code. Ask the human to inspect Production Governance when the code says inactive, archived, pending, or ambiguous. Say the check could not run; do not call it a pass. Do not supply a model pair manually. |
 | Verifier exits 1: `Verification profile changed during proof` | The active policy identity, content, version, effective policy set, or selected pair changed between the two profile reads. | Treat both request results as invalid for this proof. Wait for policy changes to settle, then rerun the whole bounded verifier. |
 | 401 `unauthorized` | Keel did not authenticate the client key. Absent, malformed, revoked, and expired are intentionally collapsed into one code. | Check presence without printing it. If present, ask the human to inspect or reissue it in the dashboard. |
 | 401 `request_not_fresh` | Timestamp or nonce freshness failed, before policy. No policy claim was made. | Send an integer epoch generated now and a new nonce of at least 16 characters inside the attempt; check clock skew. |

@@ -873,16 +873,17 @@ paths Keel publishes as a stable authoring contract:
 `financial.operation.value` are all labelled `caller_asserted` in the catalog. On an MCP
 payment connector Keel genuinely derives them from a schema-validated tool call. On the
 canonical Permit payment rail it does not: `amount_usd_micros` is the caller's own
-`requested_amount` multiplied by 1,000,000, and the currency is the caller's
-`requested_currency`, unchecked.
+`requested_amount`, converted from the currency's smallest unit (`1499` with `usd` is $14.99, or
+`14990000` micros), and the currency is the caller's `requested_currency`, unchecked. USDC counts
+one for one as US dollars; no other currency has a USD amount.
 
 A spend cap has nowhere else to go, so author the threshold — but author it knowing what it is.
 It catches an agent that inflates the amount, and the value Keel bound is the one that must be
-dispatched. It is **not a floor**: an agent can declare a small amount, or a non-USD currency
-that leaves the field unestablished entirely and the threshold silent. That is why the companion
-rule below is not optional here. **Say this in the handoff whenever you write a spend cap** — a
-user who believes Keel measured the amount is relying on something Keel does not do on that
-rail.
+dispatched. It is **not a floor**: an agent can declare a small amount, and Keel has nothing
+outside the request to check it against. Declaring another currency does not get past the
+threshold; see *Facts that can be unavailable*. **Say this in the handoff whenever you write a
+spend cap** — a user who believes Keel measured the amount is relying on something Keel does not
+do on that rail.
 
 Never gate on `financial.currency.value` as a control against the caller on that rail: an agent
 that picks the currency picks which branch of the policy runs.
@@ -907,36 +908,41 @@ coverage.
 ### Facts that can be unavailable
 
 Envelope facts come in pairs — `<fact>.value` and `<fact>.state`, where the state says whether
-Keel established the value at all. When it did not, the value is null, and a comparison against
-null is inapplicable: it resolves false, so the rule **stays silent instead of denying.** The
-control does nothing on precisely the requests it was written for, and nothing is observed
-failing.
+Keel established the value at all. When it did not, the value is null, and what happens depends
+on what the rule does:
 
-`financial.amount_usd_micros` is where this bites hardest, because **it is populated only when
-the call's currency is USD.** Keel does not convert. A payment in EUR leaves the amount
-unestablished, so `financial.amount_usd_micros.value` `gt` `100000000` never fires on it — a
-user who asked for approval above $100 gets no approval on that payment, and no error either.
+- **An `allow` does not match.** A value Keel cannot read never grants anything.
+- **Every rule that restricts applies** (deny, approval, limits, throttles, constraints), unless
+  another test in the same `all` is known to be false. An unreadable value never switches a
+  restriction off.
 
-On the canonical Permit payment rail the caller supplies both the amount and the currency, so
-the same agent your threshold constrains is the one choosing whether the fact is available at
-all. That makes the companion rule the load-bearing half of the pair here, not the safety net.
+An action Keel classified as moving no money has no amount, and that is an answer, not a gap: an
+amount threshold does not apply to it.
 
-So for any threshold on a fallible fact, write two rules, not one:
+`financial.amount_usd_micros` is where this matters most, because **it is populated only for USD,
+and for USDC on x402.** Keel does not convert. A payment in EUR leaves the amount unestablished,
+so an approval rule on `financial.amount_usd_micros.value` `gt` `100000000` applies to every EUR
+payment, whatever its size. So does the same rule on an action Keel could not classify. A user who
+asked for approval above $100 may not expect that, so say it in the readback.
 
-1. the threshold itself, on `<fact>.value`; and
-2. a companion rule on the same scope for the case Keel could not establish the fact, gated on
-   `<fact>.state`.
+Two consequences when you write a threshold:
+
+1. **Scope it to the actions it is about**, with the connector and tool in the same `all`.
+   Otherwise it also applies to unrelated actions whose amount Keel could not establish.
+2. **Gating it on `<fact>.state` `eq` `present` takes unpriced actions out of it.** Do that only
+   to give them a different outcome, and then write the companion rule on the same scope, gated on
+   the other `.state` values. A gated threshold without its companion lets those actions past.
 
 `.state` is an enum whose values belong to the project's catalog. Read them off a recent
 decision in the Keel dashboard rather than guessing a literal — a comparison against a state
-string Keel never emits is silent in exactly the same way.
+string Keel never emits never matches, and nothing is observed failing.
 
 **What should happen to an action Keel could not price is a user policy decision, and it is not
-yours.** It is state 2: the control was requested, and encoding it safely needs a value they
-have not given. Ask once, take an explicit delegation, or report in the handoff that the
-threshold is not safely encodable without it. Never pick the companion rule's outcome yourself,
-and never drop the companion rule to avoid asking — that is the fail-open the threshold was
-supposed to close.
+yours.** Without a companion rule, it gets the threshold's own outcome: a deny denies it, an
+approval rule asks. Say that in the readback. If the user wants something else, they choose it:
+never pick the companion rule's outcome yourself. An approval rule grants nothing, so an unpriced
+action also needs an `allow` that matches it on `.state`, or it is denied without anyone being
+asked.
 
 ## Validation checklist
 
@@ -965,9 +971,9 @@ Work this before showing anyone a draft.
 - [ ] **Trust.** Any threshold or gate on a `caller_asserted` field — which is every
       `financial.*` envelope field — is disclosed in the handoff as constraining what the caller
       declared, not what Keel measured.
-- [ ] **Availability.** Every threshold on a fallible fact is paired with a companion rule on
-      `<fact>.state`, or its absence is stated in the handoff. A threshold alone is silent
-      whenever Keel could not establish the value.
+- [ ] **Availability.** Every threshold on a fallible fact is scoped to its actions, and the
+      readback says what happens when Keel could not establish the value. A threshold gated on
+      `<fact>.state` has a companion rule for the other states.
 - [ ] **Review verification.** Any `verification` was asked for by the user, sits where the
       schema allows it, and names an identity source the user gave you. No rule names both
       `require_attestation` and `approval_requirement`.
